@@ -46,8 +46,8 @@ ATLAS="/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/atlas"
 	# Output dirs for every subject
 	mkdir -p "/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/sub-${i}/91k/rest/seed/source_170k"
 	OUT_DIR1="$TASK_RESULTS/sub-${i}/91k/rest/seed/source_170k"
-	mkdir -p "/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/sub-${i}/91k/rest/seed/target_91k"
-	OUT_DIR2="$TASK_RESULTS/sub-${i}/91k/rest/seed/target_91k"
+	mkdir -p "/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/sub-${i}/91k/rest/seed/dest_91k"
+	OUT_DIR2="$TASK_RESULTS/sub-${i}/91k/rest/seed/dest_91k"
 	mkdir -p "/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/sub-${i}/91k/rest/target"
 	OUT_DIR3="$TASK_RESULTS/sub-${i}/91k/rest/target"
 
