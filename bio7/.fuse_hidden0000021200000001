@@ -1,0 +1,133 @@
+# ----------- Main configuration -----------
+project_name:
+  description: "Name of the project and of the dataset directory"
+  value: "bio7"
+
+cluster_name: 
+  description: "Name of the cluster to use in AMU mesocenter"
+  value: "genoa"
+
+# ----------- Dataset description -----------
+subjects:
+  description: "Pipeline subjects (pp_data and pycortex)"
+  value: ["sub-2100546051", "sub-2100822706", "sub-2101067153", "sub-2586443", "sub-3242715", "sub-4204762"]
+
+session_as_subject:
+  description: "Longitudinal design with one anatomy per session (see get_bids_subject_sessions in utils/settings_utils.py). False for bio7 (one session per subject)"
+  value: False
+  levels: [True, False]
+
+sessions:
+  description: "Sessions of the dataset"
+  value: ["ses-01"]
+
+experiment_subject_names:
+  description: "Correspondance between subjects of the pRF experiment (prfexp7t/data/BIO7) and BIDS subjects, only when names differ (sub-1773_30 = PatientID 1773-30 in BIDS_decoder.csv)"
+  value:
+    "sub-1773_30": "sub-3242715"
+
+experiment_session_names:
+  description: "Correspondance between sessions of the pRF experiment (prfexp7t/data/BIO7) and BIDS sessions"
+  value:
+    "ses-01": "ses-01"
+
+experiment_tasks:
+  description: "Correspondance between task of the pRF experiment and BIDS task and phase encoding direction"
+  value:
+    "pRF":
+      "bids_task": "RETINO"
+      "scan_direction": "PA"
+
+task_names: 
+  description: "Names of the tasks of the dataset"
+  value: ["RETINO"]
+
+func_session:
+  description: "Sessions containing the pRF tasks"
+  value: ["ses-01"]
+
+partial_scan: 
+  description: "Dataset including non whole-head recording"
+  value: False
+  levels: [True, False]
+
+# ----------- Preprocessing -----------
+preproc_prep: 
+  description: "Name of the main preprocessing method"
+  value: "fmriprep"
+
+flattening_method:
+  description: "Method use to obtain cortical flat maps"
+  value: "autoflatten"
+  levels: ["autoflatten", "mrisflatten", "autoflatten_freesurfer"]
+  level-description: 
+    autoflatten: "Use autoflatten software for automatic flattening using pyflatten"
+    mris_flatten: "Use mrisflatten after cutting manually the cortex with freesurfer"
+    autoflatten_freesurfer: "Use autoflatten software for automatic flattening using freesurfer mrisflatten"
+
+starting_TR: 
+  description: "TR in which aquisition started"
+  value: 0
+
+ending_TR: 
+  description: "Number of TRs to cut from the end, null to keep all"
+  value: null
+
+
+normalization: 
+  # [NORMALIZATION] value is now a LIST: every script loops over it.
+  # Allowed labels: "z-score", "psc" (percent signal change), "raw" (high-pass filtered only).
+  # Labels must not contain "_" (filenames are split on "_").
+  # AVANT : value: "z-score"
+  description : "List of preprocessing normalizations to compute/analyse (z-score, psc, raw)"
+  value: ["z-score"]
+ 
+filtering:
+  description: "Name of the preprocessing high-pass filtering step (e.g. dct for discrete cosine transform)"
+  value: "dct"
+
+high_pass_threshold: 
+  description: "Frequency (in Hz) below which signals are attenuated or removed."
+  value: 0.01
+
+formats: 
+  description: "Data format label names after preprocessing"
+  value: ["fsnative", "170k"]
+
+extensions: 
+  description: "Data format extensions after preprocessing"
+  value: ["func.gii", "dtseries.nii"]
+
+formats_conversion: 
+  description: "Correspondance between full brain format (e.g. 170k, 91k) and cortex only (e.g. 59k, 64k)"
+  value: 
+      "170k": "59k"
+      "91k": "32k"
+
+pycortex_subject_formats:
+  description: "Correspondance between cortex format and pycortex subject"
+  value: 
+      "59k": "sub-hcp1.6mm"
+      "32k": "sub-hcp2.0mm"
+
+pycortex_subject_template:
+  description: "HCP subject use as template for pycortex projection (e.g. sub-hcp1.6mm or sub-hcp2.0mm"
+  value: "sub-hcp1.6mm"
+
+averaging_templates:
+  description: "Templates on whiche subject will be averaged. The key is the template name, the value is the format"
+  value: 
+    "sub-hcp1.6mm" : "170k"
+
+maps_names_corr: 
+  description: "Inter-run correlation maps names of gifti files"
+  value: ["slope", "intercept", "rvalue", "pvalue", "stderr", "trs", "corr_pvalue_5pt", "corr_pvalue_1pt"]
+
+# ----------- Stats -----------
+fdr_alpha: 
+  description: "P value level list for FDR corrected statistics"
+  value: [0.05, 0.01]
+
+corr_stats_th: 
+  description: "p value minimum threshold for inter-run correlation analysis"
+  value: 0.05

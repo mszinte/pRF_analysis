@@ -5,24 +5,46 @@ project_name:
 
 cluster_name: 
   description: "Name of the cluster to use in AMU mesocenter"
-  value: "skylake"
+  value: "genoa"
 
 # ----------- Dataset description -----------
 subjects:
-  description: "Subjects of the dataset"
-  value: ["sub-8761", "sub-8762"]
+  description: "Pipeline subjects (pp_data and pycortex): sub-XX_ses-YY as session_as_subject is True (same as CRASH, fMRIPrep sessionwise). sub-2100822706 set aside for now (different anatomy: acq-UNI_T1w and MP2RAGE badly named, waiting for answers). TODO: remove the session from the subject name later (pycortex etc.) as in other projects"
+  value: ["sub-2100546051_ses-01", "sub-2101067153_ses-01", "sub-2586443_ses-01", "sub-3242715_ses-01", "sub-4204762_ses-01"]
+
+session_as_subject:
+  description: "Each session is processed as a separate subject sub-XX_ses-YY in pp_data and pycortex (fMRIPrep sessionwise, freesurfer sub-XX_ses-YY, see get_bids_subject_sessions in utils/settings_utils.py). True for bio7 to follow the CRASH pipeline (one session per subject)"
+  value: True
+  levels: [True, False]
 
 sessions:
   description: "Sessions of the dataset"
-  value: ["ses-01", "ses-02"]
+  value: ["ses-01"]
+
+experiment_subject_names:
+  description: "Correspondance between subjects of the pRF experiment (prfexp7t/data/BIO7) and BIDS subjects, only when names differ (sub-1773_30 = PatientID 1773-30 in BIDS_decoder.csv)"
+  value:
+    "sub-1773_30": "sub-3242715"
+
+experiment_session_names:
+  description: "Correspondance between sessions of the pRF experiment (prfexp7t/data/BIO7) and BIDS sessions"
+  value:
+    "ses-01": "ses-01"
+
+experiment_tasks:
+  description: "Correspondance between task of the pRF experiment and BIDS task and phase encoding direction"
+  value:
+    "pRF":
+      "bids_task": "RETINO"
+      "scan_direction": "PA"
 
 task_names: 
   description: "Names of the tasks of the dataset"
-  value: ["retin"]
+  value: ["RETINO"]
 
 func_session:
-  description: "Session containing the pRF tasks"
-  value: ["ses-02"]
+  description: "Sessions containing the pRF tasks"
+  value: ["ses-01"]
 
 partial_scan: 
   description: "Dataset including non whole-head recording"
@@ -36,7 +58,7 @@ preproc_prep:
 
 flattening_method:
   description: "Method use to obtain cortical flat maps"
-  value: "mrisflatten"
+  value: "autoflatten"
   levels: ["autoflatten", "mrisflatten", "autoflatten_freesurfer"]
   level-description: 
     autoflatten: "Use autoflatten software for automatic flattening using pyflatten"
@@ -51,6 +73,7 @@ ending_TR:
   description: "Number of TRs to cut from the end, null to keep all"
   value: null
 
+
 normalization: 
   # [NORMALIZATION] value is now a LIST: every script loops over it.
   # Allowed labels: "z-score", "psc" (percent signal change), "raw" (high-pass filtered only).
@@ -58,7 +81,7 @@ normalization:
   # AVANT : value: "z-score"
   description : "List of preprocessing normalizations to compute/analyse (z-score, psc, raw)"
   value: ["z-score"]
-
+ 
 filtering:
   description: "Name of the preprocessing high-pass filtering step (e.g. dct for discrete cosine transform)"
   value: "dct"

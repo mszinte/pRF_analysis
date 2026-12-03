@@ -149,7 +149,9 @@ ncsf_pred_fn = base_fn.replace('bold', 'ncsf_pred')
 # Task name from the input file name (as prf_cssfit_gpu_v2.py), events of the first run of the session
 task_name = input_fn.split("task-")[1].split("_")[0]
 events_dir = '{}/{}/{}/{}/func'.format(main_dir, project_dir, subject, nCSF_session)
-events_fns = sorted(glob.glob('{}/{}_{}_task-{}_*events.tsv'.format(events_dir, subject, nCSF_session, task_name)))
+# [NCSF-PRFMODEL] '_dir-PA_run-' keeps the real runs only: the training run of sub-02 is named '..._dir-PATraining_run-01_...'
+# AVANT : events_fns = sorted(glob.glob('{}/{}_{}_task-{}_*events.tsv'.format(events_dir, subject, nCSF_session, task_name)))
+events_fns = sorted(glob.glob('{}/{}_{}_task-{}_dir-PA_run-*_events.tsv'.format(events_dir, subject, nCSF_session, task_name)))
 if not events_fns:
     raise FileNotFoundError(f"No events file for task '{task_name}' in {events_dir}")
 sf_seq, con_seq = ncsf_sequence_from_events(events_fns[0], sf_levels, con_levels)
