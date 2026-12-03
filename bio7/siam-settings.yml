@@ -1,0 +1,70 @@
+# SBATCH settings
+email_sbatch:
+  description: "Email adress to send queue start and end message"
+  value: "uriel.lascombes@univ-amu.fr"
+
+siam_memory_sbatch:
+  description: "RAM allocated to the SIAM sbatch command in GB (same as css gpu fit; ~20 GB needed if run on cpu)"
+  value: 40
+
+siam_procs_hours:
+  description: "Time allocated to SIAM (a few minutes per image on gpu, ~25 min per 0.8 mm image on cpu with 8 threads; bio7 T1w are 0.6 mm iso, ~2.4x more voxels)"
+  value : '03:00:00'
+
+siam_nb_procs:
+  description: "Number of cpus allocated and number of threads used by SIAM (-nbthread) for pre/post-processing (4 as css gpu fit; use 8 if run on cpu)"
+  value: 8
+
+siam_simg:
+  description: "Name of the simg file of SIAM (docker://romainvalabregue/siam)"
+  value: "siam-latest.simg"
+
+# SIAM settings
+siam_model:
+  description: "SIAM model (-m): 0 default (v3, with anomalies label), 1 (39 regions, old), 2 (12 brain tissues + head/skull/dura/vessel)"
+  value: 0
+  levels: [0, 1, 2, 3]
+
+siam_device:
+  description: "Device used for the prediction (-device); cuda needs > 12 GB of GPU memory, otherwise SIAM falls back to cpu"
+  value: "cpu"
+  levels: ["cpu", "cuda"]
+
+siam_gpu_cluster_name:
+  description: "Mesocentre GPU partition used if siam_device is cuda (same as css gpu fit: prf_submit_css_jobs_gpu.py)"
+  value: "hopper"
+
+siam_voxelsize:
+  description: "SIAM -voxelsize option: 0 to reslice to 0.75 mm and back, 0.75 to avoid interpolation for isotropic data in [0.6 1] mm (recommended by SIAM, bio7 T1w is 0.6 mm iso)"
+  value: 0.75
+
+# SIAM brain mask (replace manual edition of freesurfer brainmask)
+siam_brainmask_labels:
+  description: "SIAM labels kept in the brain mask: GM 1, WM 2, CSF 3, CSFv 4, cerGM 5, Thal 6, Pal 7, Put 8, Caud 9, Accu 10, Amyg 11, Hippo 12, Anomalies 17 (excluded: Dura 13, vascular 14, Skull 15, Head 16)"
+  value: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17]
+
+siam_csf_margin:
+  description: "Extra-cerebral CSF (SIAM label 3) kept in the brain mask only within this number of voxels of brain tissue (null = all CSF kept). 1 voxel gives a tighter mask between cortex and dura (CRASH sub-2100563718: 1352 -> 1254 cm3)"
+  value: null
+
+siam_tentorium_gap:
+  description: "Number of voxels of cerebellar GM removed where it touches cerebral GM (gap at the tentorium to avoid pial leaking in the cerebellum, 0 = off)"
+  value: 1
+
+siam_brainmask_fill_holes:
+  description: "Fill holes of the brain mask (e.g. vessels inside sulci)"
+  value: True
+  levels: [True, False]
+
+# Freesurfer pial with SIAM brain mask (freesurfer_siam_pial.py, fallback for subjects already processed by fMRIPrep without the SIAM mask)
+fs_pial_procs_hours:
+  description: "Time allocated to freesurfer pial steps"
+  value: '10:00:00'
+
+fs_pial_nb_procs:
+  description: "Number of cpus allocated to freesurfer pial steps"
+  value: 8
+
+fs_pial_memory_sbatch:
+  description: "RAM allocated to freesurfer pial steps in GB"
+  value: 48
