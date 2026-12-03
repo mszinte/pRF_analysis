@@ -172,18 +172,28 @@ if subject != 'template_avg':
                 corr_stats_img, corr_stats_data = load_surface(fn=corr_stats_fns[0])
                 corr_stats_data_median = np.zeros(corr_stats_data.shape)
             
+                # [CORRECTION #18] vraie mediane sur toutes les paires de runs (10 paires pour 5 runs pRF) au lieu de la mediane de proche en proche
+                # AVANT : for n_run, corr_stats_fn in enumerate(corr_stats_fns):
+                # AVANT : # Load data
+                # AVANT : corr_stats_img, corr_stats_data = load_surface(fn=corr_stats_fn)
+                # AVANT : # median
+                # AVANT : if n_run == 0: corr_stats_data_median = np.copy(corr_stats_data)
+                # AVANT : else: corr_stats_data_median = np.nanmedian(np.array([corr_stats_data_median, corr_stats_data]),
+                # AVANT : axis=0)
+                corr_stats_datas = []
                 for n_run, corr_stats_fn in enumerate(corr_stats_fns):
                     # Load data 
                     corr_stats_img, corr_stats_data = load_surface(fn=corr_stats_fn)
+                    corr_stats_datas.append(corr_stats_data)
         
-                    # median
-                    if n_run == 0: corr_stats_data_median = np.copy(corr_stats_data)
-                    else: corr_stats_data_median = np.nanmedian(np.array([corr_stats_data_median, corr_stats_data]),
-                                                                axis=0)
+                # median
+                corr_stats_data_median = np.nanmedian(np.stack(corr_stats_datas, axis=0), axis=0)
             
                 # Compute two sided corrected p-values
                 t_statistic = corr_stats_data_median[slope_idx, :] / corr_stats_data_median[stderr_idx, :]
-                degrees_of_freedom = corr_stats_data_median[trs_idx, 0] - 2 
+                # [CORRECTION #18] ddl pris sur tous les vertex : si le vertex 0 etait NaN, tous les p devenaient NaN
+                # AVANT : degrees_of_freedom = corr_stats_data_median[trs_idx, 0] - 2
+                degrees_of_freedom = np.nanmax(corr_stats_data_median[trs_idx, :]) - 2 
                 p_values = 2 * (1 - stats.t.cdf(abs(t_statistic), df=degrees_of_freedom)) 
                 corrected_p_values = multipletests_surface(pvals=p_values, 
                                                             correction='fdr_tsbh', 
@@ -242,7 +252,9 @@ elif subject == 'template_avg':
             
                 # Compute two sided corrected p-values
                 t_statistic = data_task_corr_median[slope_idx, :] / data_task_corr_median[stderr_idx, :]
-                degrees_of_freedom = data_task_corr_median[trs_idx, 0] - 2 
+                # [CORRECTION #18] meme correction que la branche sujet : ddl pris sur tous les vertex
+                # AVANT : degrees_of_freedom = data_task_corr_median[trs_idx, 0] - 2
+                degrees_of_freedom = np.nanmax(data_task_corr_median[trs_idx, :]) - 2 
                 p_values = 2 * (1 - stats.t.cdf(abs(t_statistic), df=degrees_of_freedom)) 
                 corrected_p_values = multipletests_surface(pvals=p_values, 
                                                            correction='fdr_tsbh', 

@@ -10,6 +10,7 @@ sys.argv[1]: main project directory
 sys.argv[2]: project name (correspond to directory)
 sys.argv[3]: subject (e.g. sub-01)
 sys.argv[4]: group of shared data (e.g. 327)
+sys.argv[5]: server project (e.g. b327)
 -----------------------------------------------------------------------------------------
 Output(s):
 new freesurfer segmentation files
@@ -31,6 +32,10 @@ Edited by Uriel Lascombes (uriel.lascombes@laposte.net)
 import os
 import sys
 
+# Personal imports
+sys.path.append("{}/../../utils".format(os.getcwd()))
+from settings_utils import load_settings
+
 # inputs
 main_dir = sys.argv[1]
 project_dir = sys.argv[2]
@@ -39,7 +44,9 @@ group = sys.argv[4]
 proj_name = sys.argv[5]
 
 # Define cluster/server specific parameters
-cluster_name = 'skylake'
+base_dir = os.path.abspath(os.path.join(os.getcwd(), "../../../"))
+settings = load_settings([os.path.join(base_dir, project_dir, "settings.yml")])
+cluster_name = settings[0]['cluster_name']
 hour_proc = 20
 nb_procs = 8
 memory_val = 48
@@ -56,7 +63,7 @@ os.makedirs(job_dir, exist_ok=True)
 slurm_cmd = """\
 #!/bin/bash
 #SBATCH --mail-type=ALL
-#SBATCH -p skylake
+#SBATCH -p {cluster_name}
 #SBATCH -A {proj_name}
 #SBATCH --nodes=1
 #SBATCH --mem={memory_val}gb
@@ -64,7 +71,7 @@ slurm_cmd = """\
 #SBATCH --time={hour_proc}:00:00
 #SBATCH -e {log_dir}/{subject}_freesurfer-pial_%N_%j_%a.err
 #SBATCH -o {log_dir}/{subject}_freesurfer-pial_%N_%j_%a.out
-#SBATCH -J {subject}_freesurfer-pial\n\n""".format( nb_procs=nb_procs, subject=subject, memory_val = memory_val, 
+#SBATCH -J {subject}_freesurfer-pial\n\n""".format( cluster_name=cluster_name, nb_procs=nb_procs, subject=subject, memory_val = memory_val, 
                                                     hour_proc=hour_proc, log_dir=log_dir, proj_name=proj_name)
 
 # define permission cmd

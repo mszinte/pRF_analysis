@@ -50,7 +50,8 @@ group = sys.argv[4]
 server_project = sys.argv[5]
 
 # Personal imports
-sys.path.append("{}/../../../utils".format(os.getcwd()))
+# [NCSF-PRFMODEL] AVANT : sys.path.append("{}/../../../utils".format(os.getcwd()))  (path of analysis_code/postproc/prf/postfit)
+sys.path.append("{}/../../../../analysis_code/utils".format(os.getcwd()))
 from pycortex_utils import set_pycortex_config_file
 from settings_utils import load_settings
 

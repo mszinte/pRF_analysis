@@ -5,7 +5,7 @@ project_name:
 
 cluster_name: 
   description: "Name of the cluster to use in AMU mesocenter"
-  value: "skylake"
+  value: "genoa"
 
 # ----------- Dataset description -----------
 "subject_names":

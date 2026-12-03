@@ -13,7 +13,7 @@ siam_procs_hours:
 
 siam_nb_procs:
   description: "Number of cpus allocated and number of threads used by SIAM (-nbthread) for pre/post-processing (4 as css gpu fit; use 8 if run on cpu)"
-  value: 4
+  value: 8
 
 siam_simg:
   description: "Name of the simg file of SIAM (docker://romainvalabregue/siam)"
@@ -27,12 +27,12 @@ siam_model:
 
 siam_device:
   description: "Device used for the prediction (-device); cuda needs > 12 GB of GPU memory, otherwise SIAM falls back to cpu"
-  value: "cuda"
+  value: "cpu"
   levels: ["cpu", "cuda"]
 
 siam_gpu_cluster_name:
   description: "Mesocentre GPU partition used if siam_device is cuda (same as css gpu fit: prf_submit_css_jobs_gpu.py)"
-  value: "hopper"
+  value: "v100"
 
 siam_voxelsize:
   description: "SIAM -voxelsize option: 0 to reslice to 0.75 mm and back, 0.75 to avoid interpolation for isotropic data in [0.6 1] mm (recommended by SIAM, CRASH T1w is 0.8 mm iso)"
@@ -42,6 +42,10 @@ siam_voxelsize:
 siam_brainmask_labels:
   description: "SIAM labels kept in the brain mask: GM 1, WM 2, CSF 3, CSFv 4, cerGM 5, Thal 6, Pal 7, Put 8, Caud 9, Accu 10, Amyg 11, Hippo 12, Anomalies 17 (excluded: Dura 13, vascular 14, Skull 15, Head 16)"
   value: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17]
+
+siam_csf_margin:
+  description: "Extra-cerebral CSF (SIAM label 3) kept in the brain mask only within this number of voxels of brain tissue (null = all CSF kept). 1 voxel gives a tighter mask between cortex and dura (sub-2100563718: 1352 -> 1254 cm3)"
+  value: null
 
 siam_tentorium_gap:
   description: "Number of voxels of cerebellar GM removed where it touches cerebral GM (gap at the tentorium to avoid pial leaking in the cerebellum, 0 = off)"

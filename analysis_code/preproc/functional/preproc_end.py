@@ -52,7 +52,7 @@ from nilearn.glm.first_level import make_first_level_design_matrix
 sys.path.append("{}/../../utils".format(os.getcwd()))
 from surface_utils import load_surface , make_surface_image
 from pycortex_utils import set_pycortex_config_file
-from settings_utils import load_settings
+from settings_utils import load_settings, get_bids_subject_sessions
 
 # Time
 start_time = datetime.datetime.now()
@@ -79,7 +79,8 @@ analysis_info = settings[0]
 TR = analysis_info['TR']
 tasks = analysis_info['task_names']
 high_pass_threshold = analysis_info['high_pass_threshold'] 
-sessions = analysis_info['sessions']
+# subject sub-XX_ses-YY processed as a separate subject if session_as_subject (e.g. CRASH)
+bids_subject, sessions = get_bids_subject_sessions(subject, analysis_info)
 formats = analysis_info['formats']
 extensions = analysis_info['extensions']
 preproc_prep = analysis_info['preproc_prep']
@@ -112,7 +113,7 @@ for format_, extension in zip(formats, extensions):
     for session in sessions:
         # Find outputs from fMRIprep
         fmriprep_func_fns = glob.glob("{}/{}/derivatives/fmriprep/fmriprep/{}/{}/func/*{}*.{}".format(
-            main_dir, project_dir, subject, session, format_, extension)) 
+            main_dir, project_dir, bids_subject, session, format_, extension)) 
     
         if not fmriprep_func_fns:
             print('No files for {}'.format(session))
