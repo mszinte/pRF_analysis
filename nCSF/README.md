@@ -91,12 +91,14 @@ Analyses are run on individual participant (**sub-0X**) surface (**fsnative**) o
 ### *Subject-level analysis*
 Analyses are run on individual participant (**sub-0X**) surface (**fsnative**) or their projection on the HCP cifti format
 
-#### PRF nCSF fit
-- [ ] nCSF fit [submit_nCSF_jobs.py](postproc/nCSF/fit/submit_ncsf_jobs.py)
-- [ ] Compute nCSF statistics [ncsf_stats_sbatch.py](postproc/nCSF/postfit/ncsf_stats_sbatch.py)
-- [ ] Compute nCSF fit derivatives [compute_ncsf_derivatives.py](postproc/nCSF/postfit/compute_css_derivatives.py)
-- [ ] Make maps with pycortex [pycortex_maps_ncsf.py](postproc/nCSF/postfit/pycortex_maps_css.py) or [pycortex_maps_ncsf.sh](postproc/nCSF/postfit/pycortex_maps_css.sh)
-- [ ] Make general TSV with nCSF fit derivatives and statistics [make_ncsf_tsv.py](postproc/nCSF/postfit/make_ncsf_tsv.py)
-- [ ] Make ROIs figure specific TSV with nCSF fit derivatives and statistics [make_ncsf_rois_fig_tsv.py](postproc/nCSF/postfit/make_ncsf_rois_fig_tsv.py) or [make_ncsf_rois_fig_tsv.sh](postproc/nCSF/postfit/make_ncsf_rois_fig_tsv.sh)
-- [ ] Make ROIs figure of nCSF fit derivatives and statistics [make_ncsf_rois_fig.py](postproc/nCSF/postfit/make_ncsf_rois_fig.py) or [make_rois_fig.sh](postproc/nCSF/postfit/make_ncsf_rois_fig.sh)
-- [ ] Merge all figures [merge_fig_ncsf.py](postproc/nCSF/postfit/merge_fig_ncsf.py)
+#### nCSF fit (prfmodel, GPU)
+Fit with [prfmodel](https://github.com/popylar-org/prfmodel) (>= 0.2.0), outputs in `pp_data/sub-0X/{format}/ncsf_prfmodel` (`output_folder` of [nCSF-analysis.yml](nCSF-analysis.yml)). <br/>
+The previous prfpy_csenf fit ([ncsf_fit.py](postproc/nCSF/fit/ncsf_fit.py)) wrote in `ncsf`: set `output_folder: "ncsf"` to run the postfit scripts on it.
+- [ ] nCSF fit [submit_ncsf_jobs_gpu.py](postproc/nCSF/fit/submit_ncsf_jobs_gpu.py) using [ncsf_fit_gpu.py](postproc/nCSF/fit/ncsf_fit_gpu.py)
+- [ ] Compute nCSF statistics [ncsf_stats_sbatch.py](postproc/nCSF/postfit/ncsf_stats_sbatch.py) using [compute_ncsf_stats.py](postproc/nCSF/postfit/compute_ncsf_stats.py)
+- [ ] Compute nCSF fit derivatives [compute_ncsf_derivatives.py](postproc/nCSF/postfit/compute_ncsf_derivatives.py)
+- [ ] Make maps with pycortex [pycortex_maps_ncsf.py](postproc/nCSF/postfit/pycortex_maps_ncsf.py) or [pycortex_maps_ncsf.sh](postproc/nCSF/postfit/pycortex_maps_ncsf.sh)
+- [ ] Make general TSV with nCSF fit derivatives and statistics, merged with the pRF CSS derivatives, statistics and CM (pRF section above must be done) [make_ncsf_tsv.py](postproc/nCSF/postfit/make_ncsf_tsv.py)
+- [ ] Make ROIs figure specific TSV with nCSF fit derivatives and statistics [make_ncsf_rois_fig_tsv.py](postproc/nCSF/postfit/make_ncsf_rois_fig_tsv.py)
+- [ ] Make ROIs figure of nCSF fit derivatives and statistics [make_ncsf_rois_fig.py](postproc/nCSF/postfit/make_ncsf_rois_fig.py)
+- [ ] Merge all figures (merge_fig_ncsf.py, to be written)

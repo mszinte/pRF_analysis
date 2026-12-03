@@ -129,8 +129,9 @@ for normalization in normalizations:
             rsq_cbar_label = 'nCSF LOO R2'
         else:
             rsq_idx2use = ncsf_rsq_idx
-            rsq_description = 'CSS pRF R2'
-            rsq_cbar_label = 'pRF R2'  
+            # [NCSF-PRFMODEL] AVANT : rsq_description = 'CSS pRF R2' / rsq_cbar_label = 'pRF R2' (labels of the pRF script)
+            rsq_description = 'nCSF R2'
+            rsq_cbar_label = 'nCSF R2'
         
         for format_ in formats:
 
@@ -188,8 +189,10 @@ for normalization in normalizations:
                         stats_avg_fn_R = '{}/{}_task-{}{}_hemi-R_{}_{}_{}_{}_ncsf_stats.func.gii'.format(
                             prf_deriv_dir, subject, ncsf_task_name, run,
                             preproc_prep, filtering, normalization, avg_method)
-                        stats_results = load_surface_pycortex(L_fn=deriv_avg_fn_L, 
-                                                        R_fn=deriv_avg_fn_R)
+                        # [NCSF-PRFMODEL] AVANT : load_surface_pycortex(L_fn=deriv_avg_fn_L, R_fn=deriv_avg_fn_R): the derivatives were
+                        # loaded a second time instead of the stats, so the significance threshold read bold_baseline
+                        stats_results = load_surface_pycortex(L_fn=stats_avg_fn_L, 
+                                                        R_fn=stats_avg_fn_R)
                         stats_mat = stats_results['data_concat']
                     
                     elif format_ == '170k':

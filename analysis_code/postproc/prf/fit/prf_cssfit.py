@@ -54,7 +54,7 @@ from prfpy.model import Iso2DGaussianModel, CSS_Iso2DGaussianModel
 # Personal imports
 sys.path.append("{}/../../../utils".format(os.getcwd()))
 from maths_utils import r2_score_surf
-from settings_utils import load_settings
+from settings_utils import load_settings, get_bids_subject_sessions
 from screen_utils import get_screen_settings
 from pycortex_utils import set_pycortex_config_file
 from surface_utils import load_surface ,make_surface_image
@@ -110,7 +110,15 @@ rsq_iterative_th = analysis_info['rsq_iterative_th']
 
 # Load screen settings from subject dependent task-events.json
 task_name = input_fn.split("task-")[1].split("_")[0]  # from the file path
-screen_size_cm, screen_distance_cm = get_screen_settings(main_dir, project_dir, sub_num, task_name)
+# subject sub-XX_ses-YY processed as a separate subject if session_as_subject (e.g. CRASH):
+# BIDS subject and session used to find the screen settings of this session
+# AVANT : screen_size_cm, screen_distance_cm = get_screen_settings(main_dir, project_dir, sub_num, task_name)
+screen_session = None
+if analysis_info.get('session_as_subject', False):
+    bids_subject, bids_sessions = get_bids_subject_sessions(subject, analysis_info)
+    sub_num = bids_subject[4:]
+    screen_session = bids_sessions[0].replace('ses-', '')
+screen_size_cm, screen_distance_cm = get_screen_settings(main_dir, project_dir, sub_num, task_name, screen_session)
 
 # Override with fake screen settings if defined in analysis yml
 if 'fake_screen_size_cm' in analysis_info:

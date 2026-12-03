@@ -1,7 +1,10 @@
-def get_screen_settings(main_dir, project_dir, subject, task_name):
+def get_screen_settings(main_dir, project_dir, subject, task_name, session=None):
     """
     Find screen settings for a subject using task-<task>_events.json files.
     Falls back to dataset-level JSON if no subject-specific one exists.
+    If session is given (e.g. 'preseason', longitudinal design with one screen setting per
+    session), the subject-specific JSON must also match the session. Default (None): any
+    session of the subject (previous behaviour).
     """
     from bids import BIDSLayout
     from pathlib import Path
@@ -27,7 +30,8 @@ def get_screen_settings(main_dir, project_dir, subject, task_name):
     for ev in events_files:
         entities = layout.parse_file_entities(ev)
         sub = entities.get('subject', None)
-        if sub == subject:
+        ses = entities.get('session', None)
+        if sub == subject and (session is None or ses == session):
             found = ev
             break
 

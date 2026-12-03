@@ -49,7 +49,7 @@ import nibabel as nb
 sys.path.append("{}/../../utils".format(os.getcwd()))
 from surface_utils import load_surface, make_surface_image, compute_tsnr, compute_tsnr_robust
 from pycortex_utils import set_pycortex_config_file
-from settings_utils import load_settings
+from settings_utils import load_settings, get_bids_subject_sessions
 
 # Time
 start_time = datetime.datetime.now()
@@ -75,7 +75,8 @@ analysis_info = settings[0]
 
 formats = analysis_info['formats']
 extensions = analysis_info['extensions']
-sessions = analysis_info['sessions']
+# subject sub-XX_ses-YY processed as a separate subject if session_as_subject (e.g. CRASH)
+bids_subject, sessions = get_bids_subject_sessions(subject, analysis_info)
 preproc_prep = analysis_info['preproc_prep']
 filtering = analysis_info['filtering']
 # [NORMALIZATION] removed: tSNR is computed before normalization, the variable was not used
@@ -100,7 +101,7 @@ for format_, extension in zip(formats, extensions):
         # Find fMRIprep outputs
         fmriprep_func_fns = glob.glob(
             "{}/{}/derivatives/fmriprep/fmriprep/{}/{}/func/*{}*.{}".format(
-                main_dir, project_dir, subject, session, format_, extension))
+                main_dir, project_dir, bids_subject, session, format_, extension))
 
         if not fmriprep_func_fns:
             print('No files for {}'.format(session))

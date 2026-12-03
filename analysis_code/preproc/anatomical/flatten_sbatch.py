@@ -47,7 +47,6 @@ subject = sys.argv[3]
 sub_num = subject[-2:]
 group = sys.argv[4]
 server_project = sys.argv[5]
-cluster_name  = 'skylake'
 nb_procs = 8
 memory_val = 48
 hour_proc = 10
@@ -59,6 +58,7 @@ settings_path = os.path.join(base_dir, project_dir, "settings.yml")
 settings = load_settings([settings_path])
 analysis_info = settings[0]
 flattening_method = analysis_info['flattening_method']
+cluster_name = analysis_info['cluster_name']
 if flattening_method == 'autoflatten_freesurfer':
     fs_option = '--backend freesurfer'
 else:
@@ -76,7 +76,7 @@ os.makedirs(job_dir, exist_ok=True)
 for hemi in hemis:
     slurm_cmd = f"\
 #!/bin/bash\n\
-#SBATCH -p skylake\n\
+#SBATCH -p {cluster_name}\n\
 #SBATCH -A {server_project}\n\
 #SBATCH --nodes=1\n\
 #SBATCH --mem={memory_val}gb\n\
@@ -126,4 +126,4 @@ cd {fs_dir}/{subject}/surf\n"
     # Submit jobs
     print("Submitting {} to queue".format(sh_fn))
     os.chdir(log_dir)
-    #os.system("sbatch {}".format(sh_fn))
+    os.system("sbatch {}".format(sh_fn))

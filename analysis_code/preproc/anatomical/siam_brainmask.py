@@ -65,6 +65,8 @@ analysis_info = settings[0]
 brainmask_labels = analysis_info['siam_brainmask_labels']
 brainmask_fill_holes = analysis_info['siam_brainmask_fill_holes']
 tentorium_gap = analysis_info['siam_tentorium_gap']
+csf_margin = analysis_info.get('siam_csf_margin', None)
+csf_label = 3
 gm_label, cergm_label = 1, 5
 
 # Folders
@@ -108,6 +110,13 @@ for session in sessions:
     # Brain mask from SIAM labels
     seg_data = np.asarray(seg_img.dataobj).astype(int)
     mask_data = np.isin(seg_data, brainmask_labels)
+
+    # Keep only extra-cerebral CSF close to brain tissue (tighter mask between cortex and dura)
+    if csf_margin is not None and csf_label in brainmask_labels:
+        struct = ndimage.generate_binary_structure(3, 1)
+        tissue = mask_data & (seg_data != csf_label)
+        near_tissue = ndimage.binary_dilation(tissue, struct, iterations=csf_margin)
+        mask_data &= ~((seg_data == csf_label) & ~near_tissue)
 
     # Gap between cerebral cortex and cerebellum (tentorium) to avoid pial leaking
     if tentorium_gap > 0:
