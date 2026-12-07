@@ -44,10 +44,10 @@ ATLAS="/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/atlas"
 	do
 	
 	# Output dirs for every subject
-	# mkdir "/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/sub-${i}/91k/rest/seed/source_170k"
+	mkdir "/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/sub-${i}/91k/rest/seed/source_170k"
 	OUT_DIR1="$TASK_RESULTS/sub-${i}/91k/rest/seed/source_170k"
-	# mkdir "/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/sub-${i}/91k/rest/seed/target_91k"
-	OUT_DIR2="$TASK_RESULTS/sub-${i}/91k/rest/seed/target_91k"
+	mkdir "/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/sub-${i}/91k/rest/seed/dest_91k"
+	OUT_DIR2="$TASK_RESULTS/sub-${i}/91k/rest/seed/dest_91k"
 
 		### 1. Separate the results by hemisphere
 		wb_command -cifti-separate "$TASK_RESULTS/sub-${i}/170k/intertask/intertask_derivatives/sub-${i}_task-Sac-Pur-pRF_${PREPROC_LABEL}_loo-avg_intertask.dtseries.nii" \
