@@ -43,14 +43,9 @@ proc_time = sys.argv[6] #
 # Adap-bary is recommended for this scenario
 # Largest flag is applied by default because is the only way to get discrete values
 if mode == "adap-bary":
-    script_name = "resample_to_fsLR91k_adap-bary.sh -largest"
+    script_name = "resample_to_fsLR91k_adap-bary.sh"   # -largest is always applied inside the script
 elif mode == "bary":
     script_name = "resample_to_fsLR91k_bary.sh"
-else:
-    raise ValueError(
-        "Invalid mode. Use either 'adap-bary' or 'bary'. "
-        f"Got: {mode}"
-    )
 
 memory_val = 20 # GB
 nb_procs = 16 # number of CPUs
