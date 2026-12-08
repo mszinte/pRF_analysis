@@ -66,10 +66,10 @@ $ ./mask_task_results_by_macro-region.sh
 ```
 ### 4. Computing functional connectivity separately by hemisphere (and per run, if both can't be used)
 
-The relevant scripts live in the correlation folder. They are split based on the resulting connectivity matrix, which is either fully task-constrained or only in part on the seed side (and are renamed task-free for simplicity).
+The relevant scripts live in the correlation folder. They are split based on the resulting connectivity matrix, which is either fully task-constrained or only in part on the seed side (and are renamed 'task-free' for simplicity). The first one is 12 x 12 per hemi for each seed, the second is 12 x 53 for each seed.
 
 
-Full correlation are computed with connectome-workbench to obtain outputs as Pearson r and Fisher-z transformed values:
+Full correlation are computed with Connectome Workbench to obtain outputs as Pearson r and Fisher-z transformed values:
 ```bash
 $ ./connectome-workbench_seed-task_by_macror-task_full_corr_by_hemi.sh
 $ ./connectome-workbench_seed-task_by_mmp-parcel_full_corr_by_hemi.sh
@@ -80,28 +80,28 @@ $ nilearn_partial_corr_seed-task_by_macror-task_by_hemi.py
 $ nilearn_partial_corr_seed-task_by_mmp-parcel_by_hemi.py
 ```
 
-### 5. Averaging the parcellated connectivity matrices across subjects:
+### 5. Averaging the connectivity matrices across subjects:
 
-Two scripts in the stats folder that by default run on fisher-z outputs:
+All scripts for task-constrained and task-free averaging live in the stats folder and by default run on fisher-z outputs:
 ```bash
-$ python group_stats_full_corr.py
-$ python group_stats_partial_corr.py
+$ group_stats_full_corr_by_hemi_task-constrained.py
+$ group_stats_full_corr_by_hemi_task-free.py
+$ group_stats_partial_corr_by_hemi_task-constrained.py
+$ group_stats_partial_corr_by_hemi_task-free.py
+```
+There you will also find the winner take all (wta) scripts which are only appropriate for task-free outputs:
+```bash
+$ wta_full_corr_by_subject_by_hemi_task-free.py
+$ wta_partial_corr_by_subject_by_hemi_task-free.py
 ```
 
-### 6. Preparing the files to make visualizations in PyCortex
+### 6. Preparing the files to make visualizations in Pycortex
 
 In the visualization folder, two scripts handle the winner-take-all subject-wise and per run computation for full and partial correlation parcellated results.
 ```bash
 $ python wta_full_corr_by_subject_by_hemi_per_run.py
 $ python wta_partial_corr_by_subject_by_hemi_per_run.py
 ```
-
-For inspecting these results using wb_view, you can run the following bash scripts to produce the appropriate dlabel files:
-```bash
-$ ./generate_full_corr_wta_dlabel_file.sh
-$ ./generate_partial_corr_wta_dlabel_file.sh
-```
-Some example visualizations are going to be released soon as a .scene file for workbench view.
 
 Violin plots are instead created using these two scripts:
 ```bash
