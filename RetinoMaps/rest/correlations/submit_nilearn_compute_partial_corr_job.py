@@ -98,7 +98,7 @@ else:
 
 memory_val = 50 # GB
 nb_procs = 16 # number of CPUs
-cluster_name = 'skylake'
+cluster_name = 'genoa'
 
 # Define permission commands
 chmod_cmd = "chmod -Rf 771 {}/{}".format(main_dir, project_dir)
