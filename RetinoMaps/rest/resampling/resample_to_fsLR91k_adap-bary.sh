@@ -136,8 +136,8 @@ ATLAS="/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/atlas"
 			"$ATLAS/pRF-Sac-Pur_label_import.txt" "$OUT_DIR2/sub-${i}_91k_intertask_Sac-Pur-pRF_rh_${METHOD}.label.gii";
 		
 		### 7. Copy main outputs in the target directory
-		cp "$OUT_DIR2/sub-${i}_91k_intertask_Sac-Pur-pRF_lh_${METHOD}.shape.gii" "$OUT_DIR3/sub-${i}_91k_intertask_Sac-Pur-pRF_lh_${METHOD}.shape.gii"
-		cp "$OUT_DIR2/sub-${i}_91k_intertask_Sac-Pur-pRF_rh_${METHOD}.shape.gii" "$OUT_DIR3/sub-${i}_91k_intertask_Sac-Pur-pRF_rh_${METHOD}.shape.gii"
+		cp "$OUT_DIR2/sub-${i}_91k_intertask_Sac-Pur-pRF_lh_${METHOD}.shape.gii" "$OUT_DIR3/sub-${i}_91k_intertask_Sac-Pur-pRF_lh.shape.gii"
+		cp "$OUT_DIR2/sub-${i}_91k_intertask_Sac-Pur-pRF_rh_${METHOD}.shape.gii" "$OUT_DIR3/sub-${i}_91k_intertask_Sac-Pur-pRF_rh.shape.gii"
 
 		### 8. Change permissions (only on this subject's seed and target output folders)
 		chmod -Rf 771 "$TASK_RESULTS/sub-${i}/91k/rest/seed" "$OUT_DIR3" || true
