@@ -53,7 +53,7 @@ else:
 
 memory_val = 50 # GB
 nb_procs = 32 # number of CPUs
-cluster_name = 'skylake'
+cluster_name = 'genoa'
 job_suffix = "workbench"
 corr_type = "full_corr"
 

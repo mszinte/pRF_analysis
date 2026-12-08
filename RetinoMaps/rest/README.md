@@ -11,7 +11,7 @@ Please don't forget to activate your environment with conda activate pRF_env.
 
 The primary steps of the pipeline are:
 
-- 1. Selecting the macro-regions from the MMP1 atlas (Glasser et al. 2016) on the fsLR 32k mesh
+- 1. Selecting the macro-regions from the MMP1 atlas (Glasser et al. 2016) on the fsLR template
 - 2. Downsampling the task-based results from the 170k to the 91k fsLR resolution
 - 3. Masking the conjunction maps from the retinotopy, saccade and pursuit tasks using the 12 MMP1 macro-regions
 - 4. Computing full and partial correlations using each masked task result intra-hemispherically (task-constrained analysis)
@@ -58,23 +58,26 @@ Run this script to perform all the steps required "resample_to_fsLR91k_adap-bary
 ```bash
 $ python submit_resample_job.py
 ```
-### 3. Masking the conjunction maps using the MMP1 macro-regions
+### 3. Masking the conjunction maps using the MMP1 macro-regions and parcels
 
 Check the script in the masking folder:
 ```bash
 $ ./mask_task_results_by_macro-region.sh
 ```
-### 4. Computing functional connectivity using each macro-region separately by hemisphere (and per run)
+### 4. Computing functional connectivity separately by hemisphere (and per run, if both can't be used)
 
-The relevant scripts live in the correlation folder.
+The relevant scripts live in the correlation folder. They are split based on the resulting connectivity matrix, which is either fully task-constrained or only in part on the seed side (and are renamed task-free for simplicity).
+
 
 Full correlation are computed with connectome-workbench to obtain outputs as Pearson r and Fisher-z transformed values:
 ```bash
+$ ./connectome-workbench_seed-task_by_macror-task_full_corr_by_hemi.sh
 $ ./connectome-workbench_seed-task_by_mmp-parcel_full_corr_by_hemi.sh
 ```
-Partial correlations are computed using Nilearn mirroring the workbench approach (except timeseries are averaged within macro-regions seeds and targets):
+Partial correlations are computed using Nilearn mirroring the workbench approach (except timeseries are averaged within seeds and targets):
 ```bash
-$ python nilearn_partial_corr_seed-task_by_mmp-parcel_by_hemi.py
+$ nilearn_partial_corr_seed-task_by_macror-task_by_hemi.py
+$ nilearn_partial_corr_seed-task_by_mmp-parcel_by_hemi.py
 ```
 
 ### 5. Averaging the parcellated connectivity matrices across subjects:

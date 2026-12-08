@@ -1,14 +1,13 @@
 #!/bin/bash
 
 #####################################################
-# Goal: break down intertask results by MMP1 parcel
-# Not used, only there as an additional option
+# Goal: break down intertask (vision,pursuit,saccade conjunction) results by MMP1 parcel
 # Written by Marco Bedini (marco.bedini@univ-amu.fr)
 #####################################################
 
 # Get the paths
 TASK_RESULTS="/scratch/mszinte/data/RetinoMaps/derivatives/pp_data"
-ATLAS="/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/atlas/parcels"
+ATLAS="/scratch/mszinte/data/RetinoMaps/derivatives/pp_data/atlas/mmp1/parcels"
 
 # Subjects
 SUBJECTS=(01 02 03 04 05 06 07 08 09 11 12 13 14 17 20 21 22 23 24 25)
@@ -40,9 +39,9 @@ for subj in "${SUBJECTS[@]}"; do
     hemi=${roi:0:1}   # "L" or "R"
     
     if [ "$hemi" == "L" ]; then
-      INPUT="$OUT_DIR/target_91k/sub-${subj}_91k_intertask_Sac-Pur-pRF_lh_largest.shape.gii"
+      INPUT="$OUT_DIR/dest_91k/sub-${subj}_91k_intertask_Sac-Pur-pRF_lh_adap-bary.shape.gii"
     else
-      INPUT="$OUT_DIR/target_91k/sub-${subj}_91k_intertask_Sac-Pur-pRF_rh_largest.shape.gii"
+      INPUT="$OUT_DIR/dest_91k/sub-${subj}_91k_intertask_Sac-Pur-pRF_rh_adap-bary.shape.gii"
     fi
 
     wb_command -metric-mask \
