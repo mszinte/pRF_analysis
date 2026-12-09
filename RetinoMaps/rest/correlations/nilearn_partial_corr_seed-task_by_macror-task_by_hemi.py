@@ -3,13 +3,13 @@
 """
 Compute TASK-CONSTRAINED INTRA-HEMISPHERIC PARTIAL correlations between
 ROI macro-regions (seeds) and TASK-DEFINED macro-region targets using
-Nilearn ConnectivityMeasure.
+Nilearn ConnectivityMeasure
 
 Differs from the parcel-level (task-free) script in two key respects:
 
 1. Targets are task-defined macro-regions (same binary masks as seeds,
    loaded from the /target/ folder), not atlas MMP parcels.
-   Output matrix shape: (n_clusters × n_clusters).
+   Output matrix shape: (n_clusters × n_clusters)
 
 2. Conditioning set = the OTHER macro-region timeseries within the same
    task-defined network (excluding seed and target).
@@ -17,10 +17,10 @@ Differs from the parcel-level (task-free) script in two key respects:
      - Task-free:        condition on all MMP parcels except seed's own + target
      - Task-constrained: condition on all task macro-regions except seed + target
    Full vs partial correlations are therefore directly comparable within
-   each analysis variant (task-free / task-constrained).
+   each analysis variant (task-free / task-constrained)
 
    Note: conditioning on atlas parcels outside the task network would change
-   what is being measured and break the symmetry with the task-free analysis.
+   what is being measured and break the symmetry with the task-free analysis
 
 Design decisions
 ----------------
@@ -30,7 +30,7 @@ Conditioning set  : remaining task macro-regions, ipsilateral only
                     (same hemisphere restriction as in the task-free script)
 
 Self-correlation masking
-  Seed == target entries are left as NaN (diagonal of the output matrix).
+  Seed == target entries are left as NaN (diagonal of the output matrix)
 
 Standardize flag (FINAL — verified against nilearn 0.10.2 AND nilearn 0.14.1)
   ConnectivityMeasure(standardize=None), set explicitly for honesty: for
@@ -42,12 +42,12 @@ Standardize flag (FINAL — verified against nilearn 0.10.2 AND nilearn 0.14.1)
   directly on the raw input, with no standardization step at all,
   regardless of what `standardize` is set to. Empirically, on 0.14.1,
   standardize=None and standardize=True give identical partial
-  correlations.
+  correlations
 
   Why None and not False: boolean values of `standardize` were deprecated
   in nilearn 0.13.0 and are removed in 0.15 (False -> None,
   True -> "zscore_sample"), so None is the forward-compatible spelling of
-  "do not standardize".
+  "do not standardize"
 
 ConnectivityMeasure instance handling (nilearn >= 0.13 / scikit-learn >= 1.6)
   A FRESH ConnectivityMeasure is built for every (seed, target) fit — see
@@ -59,7 +59,7 @@ ConnectivityMeasure instance handling (nilearn >= 0.13 / scikit-learn >= 1.6)
   implicit invariant; the fresh-instance pattern does not depend on it and
   matches the task-free script, where the column count varies by seed and
   a reused instance raises "X has N features, but ConnectivityMeasure is
-  expecting M features". Numbers are identical either way.
+  expecting M features". Numbers are identical either way
 
 Collinearity diagnostic + regularized covariance estimator (UPDATED)
   A first diagnostic pass (condition number of the covariance matrix of
@@ -71,9 +71,13 @@ Collinearity diagnostic + regularized covariance estimator (UPDATED)
   high-variance partial correlation estimates (inverting a near-singular
   matrix amplifies noise disproportionately)
 
-  Given this, ConnectivityMeasure now uses cov_estimator=LedoitWolf()
-  instead of the default (unregularized) empirical covariance.  Ledoit-
-  Wolf shrinkage (Ledoit & Wolf, 2004) shrinks the sample covariance
+  Given this, ConnectivityMeasure is given an explicit cov_estimator, chosen
+  with ESTIMATOR_TAG (sys.argv[1]) from the "cov_estimators" dictionary in
+  rest-settings.yml: LedoitWolf() for the manuscript, plain empirical
+  covariance ("raw") kept as an unregularized baseline.  (Nilearn's own
+  default is also LedoitWolf — checked in 0.10.2 and 0.14.1 — so "raw" is
+  an explicit opt-in, not what you get by leaving cov_estimator unset.)
+  Ledoit-Wolf shrinkage (Ledoit & Wolf, 2004) shrinks the sample covariance
   matrix toward a scaled identity matrix by an amount computed
   analytically from the data — no cross-validation or hyperparameter
   tuning required — which stabilizes inversion without changing which
@@ -116,68 +120,42 @@ Written by Marco Bedini (marco.bedini@univ-amu.fr)
 ---------------------------------------------------
 """
 
+import inspect
 import os
 import sys
 import numpy as np
 import pandas as pd
 from nilearn.connectome import ConnectivityMeasure
 from sklearn.base import clone
-from sklearn.covariance import LedoitWolf, EmpiricalCovariance, GraphicalLassoCV
+from sklearn import covariance as skcov
+from sklearn.covariance import LedoitWolf  # also used directly by _condition_number_report
 
 # ============================================================
-# Covariance estimator
+# Covariance estimator — tag from the command line
 #
-# ESTIMATOR_TAG is passed in as sys.argv[1] by the SLURM submit script
+# ESTIMATOR_TAG is passed as sys.argv[1] by the SLURM submit script
 # (submit_nilearn_compute_partial_corr_job.py), which owns the choice of
-# estimator as a run-configuration decision. This script only validates
-# the tag and maps it to the corresponding sklearn estimator — it does
-# NOT default silently, since running without an explicit choice on the
-# cluster would make it too easy to lose track of which variant a given
-# job produced.
+# estimator as a run-configuration decision. There is NO silent default:
+# running without an explicit choice on the cluster would make it too
+# easy to lose track of which variant a given job produced.
 #
-# raw            : EmpiricalCovariance (unregularized) — Nilearn's default
-# ledoit-wolf    : LedoitWolf shrinkage (Ledoit & Wolf, 2004) — analytic
-#                  shrinkage intensity, no cross-validation
-# graphical-lasso: GraphicalLassoCV — L1-regularized precision matrix,
-#                  sparsity penalty selected by cross-validation. Slower
-#                  than the other two; produces a sparse (many-zero)
-#                  precision matrix, which is a different scientific claim
-#                  than shrinkage (see Peterson et al. 2025, Imaging
-#                  Neuroscience, for the graphical lasso vs. graphical
-#                  ridge distinction).
-#
-# Output filenames are tagged with ESTIMATOR_TAG so that runs with
-# different estimators never overwrite each other on disk.
+# The tag -> sklearn class mapping lives in rest-settings.yml
+# ("cov_estimators") and is resolved below, right after the settings are
+# loaded. Output filenames are tagged with ESTIMATOR_TAG so that runs
+# with different estimators never overwrite each other on disk.
 # ============================================================
-
-VALID_ESTIMATORS = ("raw", "ledoit-wolf", "graphical-lasso")
 
 if len(sys.argv) < 2:
     print(
         "ERROR: no covariance estimator specified.\n"
         f"  Usage: python {sys.argv[0]} <estimator>\n"
-        f"  Accepted: {', '.join(VALID_ESTIMATORS)}\n"
+        "  Accepted tags: see 'cov_estimators' in rest-settings.yml\n"
         "  This should normally be set via submit_nilearn_compute_partial_corr_job.py, "
         "not called directly."
     )
     sys.exit(1)
 
 ESTIMATOR_TAG = sys.argv[1]
-if ESTIMATOR_TAG not in VALID_ESTIMATORS:
-    print(
-        f"ERROR: unrecognised estimator '{ESTIMATOR_TAG}'.\n"
-        f"  Accepted: {', '.join(VALID_ESTIMATORS)}"
-    )
-    sys.exit(1)
-
-if ESTIMATOR_TAG == "ledoit-wolf":
-    COV_ESTIMATOR = LedoitWolf()
-elif ESTIMATOR_TAG == "graphical-lasso":
-    COV_ESTIMATOR = GraphicalLassoCV()
-else:
-    COV_ESTIMATOR = EmpiricalCovariance()
-
-print(f"Covariance estimator: {ESTIMATOR_TAG}  (cov_estimator={COV_ESTIMATOR})")
 
 
 def partial_corr_matrix(X, cov_estimator):
@@ -252,6 +230,32 @@ rest_settings_path = os.path.join(base_dir, project_dir, "rest-settings.yml")
 rest_settings      = load_settings([rest_settings_path])[0]
 RUNS          = rest_settings["runs"]
 
+# ------------------------------------------------------------
+# Covariance estimator: tag (sys.argv[1]) -> sklearn.covariance class,
+# as defined in rest-settings.yml ("cov_estimators")
+# The class is instantiated with its sklearn defaults
+# ------------------------------------------------------------
+COV_ESTIMATORS = rest_settings["cov_estimators"]
+
+if ESTIMATOR_TAG not in COV_ESTIMATORS:
+    print(
+        f"ERROR: unrecognised estimator '{ESTIMATOR_TAG}'.\n"
+        f"  Accepted (cov_estimators in rest-settings.yml): {', '.join(COV_ESTIMATORS)}"
+    )
+    sys.exit(1)
+
+cov_class_name = COV_ESTIMATORS[ESTIMATOR_TAG]
+cov_class      = getattr(skcov, cov_class_name, None)
+if not (inspect.isclass(cov_class) and hasattr(cov_class, "fit")):
+    print(
+        f"ERROR: cov_estimators['{ESTIMATOR_TAG}'] = '{cov_class_name}' "
+        "(rest-settings.yml) is not an estimator class in sklearn.covariance."
+    )
+    sys.exit(1)
+
+COV_ESTIMATOR = cov_class()
+print(f"Covariance estimator: {ESTIMATOR_TAG}  (cov_estimator={COV_ESTIMATOR})")
+
 # ============================================================
 # Collinearity diagnostic — accumulator
 #
@@ -276,9 +280,9 @@ def _flag_cond(cond):
 def _condition_number_report(X, subject, run_tag, label, n_time):
     """
     Compute and log the condition number of the covariance matrix of X
-    (n_time × n_regions), both RAW (empirical covariance, same estimator
-    Nilearn would use by default) and AFTER Ledoit-Wolf shrinkage (the
-    estimator actually used for the partial-corr computation below).
+    (n_time × n_regions), both RAW (plain empirical covariance) and AFTER
+    Ledoit-Wolf shrinkage (the manuscript estimator). Always computed with
+    these two, whatever ESTIMATOR_TAG was passed.
     Appends a record to diagnostic_records but does not alter any
     partial-corr computation — purely informational.
     """
@@ -478,11 +482,8 @@ for subject in subjects:
             partial_fz_ipsi   = np.full((n_rois, n_rois), np.nan)
             partial_fz_contra = np.full((n_rois, n_rois), np.nan)
 
-            # cov_estimator is set by the ESTIMATOR_TAG toggle above (raw =
-            # EmpiricalCovariance/unregularized, kept as an explicit baseline
-            # even though it happens to match Nilearn's un-set default;
-            # ledoit-wolf = shrinkage-regularized; graphical-lasso = sparse
-            # precision via cross-validated L1 penalty). A fresh
+            # COV_ESTIMATOR comes from ESTIMATOR_TAG via the cov_estimators
+            # dictionary in rest-settings.yml (see above). A fresh
             # ConnectivityMeasure is built per fit inside partial_corr_matrix().
 
             for seed_name in loaded_rois:
