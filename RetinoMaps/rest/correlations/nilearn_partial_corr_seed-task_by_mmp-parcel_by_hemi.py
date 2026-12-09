@@ -27,54 +27,49 @@ Self-correlation masking
   matrix is saved as a sanity check; off-diagonal entries should be interpretable
   connectivity estimates, diagonal entries are NaN by construction.
 
-Standardize flag (FINAL — verified against nilearn 0.10.2, the version
-actually installed on the cluster, not just the current release)
-  ConnectivityMeasure(standardize=False), set explicitly for honesty rather
+Standardize flag (FINAL — verified against nilearn 0.10.2 AND nilearn 0.14.1)
+  ConnectivityMeasure(standardize=None), set explicitly for honesty rather
   than as a meaningful analysis choice: for kind="partial correlation",
   nilearn's `standardize` argument is NEVER applied — confirmed directly
-  from nilearn 0.10.2's _fit_transform() (connectivity_matrices.py):
-  standardize is only consumed inside the `if self.kind == "correlation":`
-  branch; for "partial correlation" the `else` branch calls
-  `self.cov_estimator_.fit(x)` directly on the raw input, with no
-  standardization step at all, regardless of what `standardize` is set to.
-  This holds identically in 0.10.2 and in the current nilearn release — it
-  is not a version-dependent behavior.
+  from the _fit_transform() source (connectivity_matrices.py) of both
+  nilearn 0.10.2 and nilearn 0.14.1: standardize is only consumed inside
+  the `if self.kind == "correlation":` branch; for "partial correlation"
+  the `else` branch calls `self.cov_estimator_.fit(x)` directly on the raw
+  input, with no standardization step at all, regardless of what
+  `standardize` is set to. Empirically, on 0.14.1, standardize=None and
+  standardize=True give bit-for-bit identical partial correlations.
+
+  Why None and not False: boolean values of `standardize` were deprecated
+  in nilearn 0.13.0 and are removed in 0.15 (False -> None,
+  True -> "zscore_sample"), so None is the forward-compatible spelling of
+  "do not standardize".
 
   Project history: an earlier version of this script used
   standardize="zscore_sample" (matching a mistaken assumption that this
   flag does something for kind="partial correlation"). Since it provably
-  does nothing for this kind, both False and "zscore_sample" produce
-  bit-for-bit identical output here — this was verified empirically before
-  correcting the flag to False. The remaining/actual scale-correction logic
-  now lives in Step 3b below, done manually, once, since nilearn will not
-  do it for kind="partial correlation".
+  does nothing for this kind, all of False, None and "zscore_sample"
+  produce identical output here.
 
-Manual re-standardization after ROI-averaging (Step 3b)
-  Because nilearn's standardize flag is a no-op for partial correlation
-  (see above), any benefit of standardizing before computing the
-  covariance/precision matrix has to be done manually, before calling
-  ConnectivityMeasure.fit_transform().
+ConnectivityMeasure instance handling (nilearn >= 0.13 / scikit-learn >= 1.6)
+  A FRESH ConnectivityMeasure is built for every (seed, target) fit — see
+  partial_corr_matrix() below. Do NOT reuse a single instance across fits:
+  the number of columns of X varies with the seed (the seed's own-macro-
+  region parcels are removed from the conditioning set, and macro-regions
+  contain 1 to 9 parcels), and recent nilearn validates every fit_transform
+  call against the n_features_in_ stored by the previous fit on the same
+  object ("X has 101 features, but ConnectivityMeasure is expecting 104
+  features as input"). nilearn 0.10.2 did not perform this check, which is
+  why the reuse pattern used to work. A fresh instance gives identical
+  numbers; ConnectivityMeasure clones the cov_estimator at every fit, so
+  no estimator state leaks between fits either.
 
-  Why this step exists at all: every vertex is already z-scored by XCP-D,
-  but the ROI-MEAN signal is not guaranteed to keep unit variance after
-  averaging. For N vertices sharing average within-region correlation rho,
-  Var(region/parcel mean) = rho + (1-rho)/N — a function of region size
-  alone. Macro-regions and MMP parcels here differ substantially in vertex
-  count, so averaged timeseries can end up on measurably different scales
-  even though every underlying vertex started at unit variance. This
-  matters only for regularized estimators (Ledoit-Wolf, GraphicalLassoCV),
-  whose shrinkage target / L1 penalty assume comparable scale across
-  variables — empirically confirmed to have ZERO effect on the raw
-  (unregularized) estimator, since partial correlation from an
-  unregularized covariance is exactly invariant to per-column scaling
-  (verified: max diff 0.0 across multiple test scenarios). At realistic
-  parameter values (vertex counts and within-region correlation typical of
-  cortical parcels), the resulting scale mismatch across regions is modest
-  (roughly 1.05x-1.15x SD ratio, not an order of magnitude), so this
-  correction is best understood as a small, free, mathematically justified
-  safety net — not a fix expected to dramatically change the results on
-  its own. Done ONCE, after NaN imputation and before building any
-  seed/target matrix, to avoid compounding multiple standardization steps.
+No manual re-standardization
+  Only NaN imputation (Step 3, impute_nan_columns) is applied to the ROI-mean
+  timeseries before the partial-correlation fit; no additional standardization
+  is performed, because nilearn's `standardize` is inert for
+  kind="partial correlation" (see above). An earlier version applied a manual
+  re-standardization after ROI-averaging; it was removed after it created
+  zero-variance columns (NaN crash in production) — see git history.
 
 Covariance estimator (added for consistency with the task-constrained script)
   Conditioning here is on all 106 bilateral MMP parcels — a considerably larger
@@ -132,6 +127,7 @@ import sys
 import numpy as np
 import pandas as pd
 from nilearn.connectome import ConnectivityMeasure
+from sklearn.base import clone
 from sklearn.covariance import LedoitWolf, EmpiricalCovariance, GraphicalLassoCV
 
 # ============================================================
@@ -168,6 +164,26 @@ else:
     COV_ESTIMATOR = EmpiricalCovariance()
 
 print(f"Covariance estimator: {ESTIMATOR_TAG}  (cov_estimator={COV_ESTIMATOR})")
+
+
+def partial_corr_matrix(X, cov_estimator):
+    """Return the (n_features x n_features) partial correlation matrix of X.
+
+    A fresh ConnectivityMeasure is built on every call on purpose: recent
+    nilearn versions validate each fit_transform() against the n_features_in_
+    stored by the previous fit on the same object, and X here has a
+    different number of columns for different seeds (see module docstring).
+    cov_estimator is cloned so no fitted state is ever shared between calls.
+
+    standardize=None: has no effect for kind="partial correlation" (see
+    module docstring); None is the non-deprecated spelling of "off".
+    """
+    conn = ConnectivityMeasure(
+        kind="partial correlation",
+        cov_estimator=clone(cov_estimator),
+        standardize=None,
+    )
+    return conn.fit_transform([X])[0]
 
 # ============================================================
 # Paths
@@ -362,8 +378,8 @@ for subject in subjects:
             # ------------------------------------------------------
             # Step 3 — NaN imputation (must happen before Nilearn)
             #
-            # Expected cases: sub-22 run-02 (bbregister failure),
-            #                 sub-25 parcel 6mp (FOV truncation).
+            # Expected cases: sub-22 run-02 (bbregister failure)
+            #                 sub-25 parcel 6mp (FOV truncation)
             # ------------------------------------------------------
 
             cluster_ts = impute_nan_columns(cluster_ts, label=f"{subject}{run_tag} {label} seed")
@@ -396,8 +412,7 @@ for subject in subjects:
             n_clusters_used   = cluster_ts.shape[1]
 
             # Result matrices: rows = macro-regions, cols = ipsilateral target parcels
-            partial_r  = np.full((n_clusters_used, n_ipsi_parcels), np.nan)
-            partial_fz = np.full_like(partial_r, np.nan)
+            partial_fz = np.full((n_clusters_used, n_ipsi_parcels), np.nan)
 
             # Contralateral column indices and names (complement of ipsi_col_idx)
             ipsi_col_set        = set(ipsi_col_idx)
@@ -406,18 +421,13 @@ for subject in subjects:
             n_contra_parcels    = len(contra_col_idx)
 
             # Contralateral result matrices
-            partial_r_contra  = np.full((n_clusters_used, n_contra_parcels), np.nan)
-            partial_fz_contra = np.full_like(partial_r_contra, np.nan)
+            partial_fz_contra = np.full((n_clusters_used, n_contra_parcels), np.nan)
 
-            # Single ConnectivityMeasure instance reused for every (seed, target) pair.
-            # standardize=False: see Step 3b above — this argument has no
-            # effect for kind="partial correlation" either way, but is set
-            # explicitly to avoid implying nilearn does something it doesn't.
-            conn = ConnectivityMeasure(
-                kind="partial correlation",
-                cov_estimator=COV_ESTIMATOR,
-                standardize=False,
-            )
+            # NOTE: no ConnectivityMeasure is created here. A fresh one is built
+            # per (seed, target) fit inside partial_corr_matrix() — the number of
+            # columns in X varies with the seed, and reusing one instance raises
+            # "X has N features, but ConnectivityMeasure is expecting M features"
+            # on nilearn >= 0.13. See the module docstring.
 
             for i_cl, cl_name in enumerate(cluster_names_used):
 
@@ -457,11 +467,9 @@ for subject in subjects:
                         parcel_ts[:, conditioning_idx],
                     ])
 
-                    C = conn.fit_transform([X])[0]
+                    C = partial_corr_matrix(X, COV_ESTIMATOR)
 
-                    r = C[0, 1]
-                    partial_r[i_cl,  i_target] = r
-                    partial_fz[i_cl, i_target] = np.arctanh(r)
+                    partial_fz[i_cl, i_target] = np.arctanh(C[0, 1])
 
                 # --- Contralateral targets ---
                 # No self-correlation masking needed (seed is ipsilateral, target is
@@ -488,11 +496,9 @@ for subject in subjects:
                         parcel_ts[:, conditioning_idx],
                     ])
 
-                    C = conn.fit_transform([X])[0]
+                    C = partial_corr_matrix(X, COV_ESTIMATOR)
 
-                    r = C[0, 1]
-                    partial_r_contra[i_cl,  i_target] = r
-                    partial_fz_contra[i_cl, i_target] = np.arctanh(r)
+                    partial_fz_contra[i_cl, i_target] = np.arctanh(C[0, 1])
 
             print(
                 f"  [{label}] Partial corr: "
@@ -549,9 +555,7 @@ for subject in subjects:
             # task-constrained script's subject-level convention (Fisher-z
             # only) and the pipeline-wide design principle stated throughout:
             # average in Fisher-z space, recover r only at the reporting
-            # stage via tanh(). Pearson r is still computed in memory
-            # (partial_r / partial_r_contra, directly from Nilearn, before
-            # arctanh()) — it is simply no longer written to disk here.
+            # stage via tanh().
             #
             # cluster_names_used may be a subset of clusters if any seed masks
             # were empty — the grid is initialised to NaN so missing rows
