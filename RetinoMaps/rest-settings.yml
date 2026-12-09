@@ -8,3 +8,21 @@ runs:
 run02_excluded:
   description: "subjects with bad data / registration errors (sub-22) in run-02"
   value: ["sub-03", "sub-04", "sub-14", "sub-21", "sub-22", "sub-23"]
+
+# ------------- Partial-correlation covariance estimators -------------------
+# The estimator tag is passed to the nilearn_partial_corr_* scripts as sys.argv[1]
+# (by the SLURM submit script) and appended to every output filename, so runs with
+# different estimators never overwrite each other
+# Each class is instantiated with its sklearn defaults and handed to nilearn's
+# ConnectivityMeasure(kind="partial correlation", cov_estimator=...).
+# NB: if cov_estimator is NOT given, nilearn itself (v. 0.14.1 and previous) falls back to LedoitWolf
+cov_estimators:
+  description: "Covariance estimators usable for the partial-correlation scripts: estimator tag (sys.argv[1], appended to output filenames) -> class name in sklearn.covariance, instantiated with default arguments"
+  value:
+    raw: "EmpiricalCovariance"
+    ledoit-wolf: "LedoitWolf"
+    graphical-lasso: "GraphicalLassoCV"
+  level-description:
+    raw: "unregularized empirical covariance (reproducibility baseline; singular if a region has zero variance, e.g. sub-22 run-02 / sub-25 parcel 6mp)"
+    ledoit-wolf: "Ledoit-Wolf analytic shrinkage toward a scaled identity (Ledoit & Wolf 2004), no cross-validation - manuscript estimator"
+    graphical-lasso: "L1-penalised precision matrix, penalty chosen by cross-validation (sparse precision, a different claim than shrinkage; slowest)"

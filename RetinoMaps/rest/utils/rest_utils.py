@@ -56,7 +56,6 @@ import pandas as pd
 import matplotlib.colors as mcolors
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
-from scipy import stats as scipy_stats
 
 # ============================================================
 # Run variant configuration

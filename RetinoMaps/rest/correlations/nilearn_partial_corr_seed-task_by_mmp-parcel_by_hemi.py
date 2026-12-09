@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Compute INTRA-HEMISPHERIC PARTIAL correlations between ROI macro-regions (seeds)
-and MMP parcels (targets) using Nilearn ConnectivityMeasure.
+and MMP parcels (targets) using Nilearn ConnectivityMeasure
 
 Design decisions
 ----------------
@@ -17,7 +17,7 @@ Conditioning set : ALL 106 parcels (both hemispheres), following Dawson et al. (
 Exclusions from the conditioning set (ipsilateral only):
   (a) Parcels belonging to the seed's own macro-region — these share signal with
       the seed by definition and would otherwise dominate the partial correlation.
-  (b) The target parcel itself — it cannot condition on itself.
+  (b) The target parcel itself — it cannot condition on itself
 
 Self-correlation masking
   A seed macro-region and a target parcel that belongs to the SAME macro-region
@@ -25,56 +25,51 @@ Self-correlation masking
   (approaching 1).  These entries are left as NaN in the output rather than
   filled with a misleading value.  A separate macro-region-by-macro-region summary
   matrix is saved as a sanity check; off-diagonal entries should be interpretable
-  connectivity estimates, diagonal entries are NaN by construction.
+  connectivity estimates, diagonal entries are NaN by construction
 
-Standardize flag (FINAL — verified against nilearn 0.10.2, the version
-actually installed on the cluster, not just the current release)
-  ConnectivityMeasure(standardize=False), set explicitly for honesty rather
+Standardize flag (FINAL — verified against nilearn 0.10.2 AND nilearn 0.14.1)
+  ConnectivityMeasure(standardize=None), set explicitly for honesty rather
   than as a meaningful analysis choice: for kind="partial correlation",
   nilearn's `standardize` argument is NEVER applied — confirmed directly
-  from nilearn 0.10.2's _fit_transform() (connectivity_matrices.py):
-  standardize is only consumed inside the `if self.kind == "correlation":`
-  branch; for "partial correlation" the `else` branch calls
-  `self.cov_estimator_.fit(x)` directly on the raw input, with no
-  standardization step at all, regardless of what `standardize` is set to.
-  This holds identically in 0.10.2 and in the current nilearn release — it
-  is not a version-dependent behavior.
+  from the _fit_transform() source (connectivity_matrices.py) of both
+  nilearn 0.10.2 and nilearn 0.14.1: standardize is only consumed inside
+  the `if self.kind == "correlation":` branch; for "partial correlation"
+  the `else` branch calls `self.cov_estimator_.fit(x)` directly on the raw
+  input, with no standardization step at all, regardless of what
+  `standardize` is set to. Empirically, on 0.14.1, standardize=None and
+  standardize=True give bit-for-bit identical partial correlations
+
+  Why None and not False: boolean values of `standardize` were deprecated
+  in nilearn 0.13.0 and are removed in 0.15 (False -> None,
+  True -> "zscore_sample"), so None is the forward-compatible spelling of
+  "do not standardize"
 
   Project history: an earlier version of this script used
   standardize="zscore_sample" (matching a mistaken assumption that this
   flag does something for kind="partial correlation"). Since it provably
-  does nothing for this kind, both False and "zscore_sample" produce
-  bit-for-bit identical output here — this was verified empirically before
-  correcting the flag to False. The remaining/actual scale-correction logic
-  now lives in Step 3b below, done manually, once, since nilearn will not
-  do it for kind="partial correlation".
+  does nothing for this kind, all of False, None and "zscore_sample"
+  produce identical output here
 
-Manual re-standardization after ROI-averaging (Step 3b)
-  Because nilearn's standardize flag is a no-op for partial correlation
-  (see above), any benefit of standardizing before computing the
-  covariance/precision matrix has to be done manually, before calling
-  ConnectivityMeasure.fit_transform().
+ConnectivityMeasure instance handling (nilearn >= 0.13 / scikit-learn >= 1.6)
+  A FRESH ConnectivityMeasure is built for every (seed, target) fit — see
+  partial_corr_matrix() below. Do NOT reuse a single instance across fits:
+  the number of columns of X varies with the seed (the seed's own-macro-
+  region parcels are removed from the conditioning set, and macro-regions
+  contain 1 to 9 parcels), and recent nilearn validates every fit_transform
+  call against the n_features_in_ stored by the previous fit on the same
+  object ("X has 101 features, but ConnectivityMeasure is expecting 104
+  features as input"). nilearn 0.10.2 did not perform this check, which is
+  why the reuse pattern used to work. A fresh instance gives identical
+  numbers; ConnectivityMeasure clones the cov_estimator at every fit, so
+  no estimator state leaks between fits either
 
-  Why this step exists at all: every vertex is already z-scored by XCP-D,
-  but the ROI-MEAN signal is not guaranteed to keep unit variance after
-  averaging. For N vertices sharing average within-region correlation rho,
-  Var(region/parcel mean) = rho + (1-rho)/N — a function of region size
-  alone. Macro-regions and MMP parcels here differ substantially in vertex
-  count, so averaged timeseries can end up on measurably different scales
-  even though every underlying vertex started at unit variance. This
-  matters only for regularized estimators (Ledoit-Wolf, GraphicalLassoCV),
-  whose shrinkage target / L1 penalty assume comparable scale across
-  variables — empirically confirmed to have ZERO effect on the raw
-  (unregularized) estimator, since partial correlation from an
-  unregularized covariance is exactly invariant to per-column scaling
-  (verified: max diff 0.0 across multiple test scenarios). At realistic
-  parameter values (vertex counts and within-region correlation typical of
-  cortical parcels), the resulting scale mismatch across regions is modest
-  (roughly 1.05x-1.15x SD ratio, not an order of magnitude), so this
-  correction is best understood as a small, free, mathematically justified
-  safety net — not a fix expected to dramatically change the results on
-  its own. Done ONCE, after NaN imputation and before building any
-  seed/target matrix, to avoid compounding multiple standardization steps.
+No manual re-standardization
+  Only NaN imputation (Step 3, impute_nan_columns) is applied to the ROI-mean
+  timeseries before the partial-correlation fit; no additional standardization
+  is performed, because nilearn's `standardize` is inert for
+  kind="partial correlation" (see above). An earlier version applied a manual
+  re-standardization after ROI-averaging; it was removed after it created
+  zero-variance columns (NaN crash in production) — see git history
 
 Covariance estimator (added for consistency with the task-constrained script)
   Conditioning here is on all 106 bilateral MMP parcels — a considerably larger
@@ -83,10 +78,14 @@ Covariance estimator (added for consistency with the task-constrained script)
   much here.  ESTIMATOR_TAG is passed in as sys.argv[1] by the SLURM submit
   script (submit_nilearn_compute_partial_corr_job.py), which owns the choice of
   estimator as a run-configuration decision — this script only validates the tag
-  and maps it to the corresponding sklearn estimator.  No silent default is used
-  on the cluster to keep every job's estimator choice explicit and traceable.
+  against rest-settings.yml and instantiates the corresponding sklearn class.
+  No silent default is used on the cluster to keep every job's estimator choice
+  explicit and traceable
 
-  raw            : EmpiricalCovariance (unregularized) — Nilearn's default
+  The accepted tags and their sklearn.covariance classes are defined in
+  rest-settings.yml ("cov_estimators"), not in this script:
+  raw            : EmpiricalCovariance (unregularized; an explicit baseline —
+                   Nilearn's own default is LedoitWolf, in 0.10.2 and 0.14.1)
   ledoit-wolf    : LedoitWolf shrinkage (Ledoit & Wolf, 2004) — analytic
                    shrinkage intensity, no cross-validation
   graphical-lasso: GraphicalLassoCV — L1-regularized precision matrix,
@@ -97,7 +96,7 @@ Covariance estimator (added for consistency with the task-constrained script)
                    graphical ridge distinction)
 
   Output filenames are tagged with ESTIMATOR_TAG so that runs with different
-  estimators never overwrite each other on disk.
+  estimators never overwrite each other on disk
 
 Outputs (per subject, per run, per hemisphere, per estimator)
   HARMONIZED to match the task-constrained script's BIDS-style stem
@@ -120,54 +119,68 @@ Outputs (per subject, per run, per hemisphere, per estimator)
 
 Group aggregation is handled by group_partial_corr_by_hemi_task-free.py
 (always in Fisher-z space; back-transformed to r only at the reporting
-stage). That script's npy_path() must match this harmonized convention.
+stage). That script's npy_path() must match this harmonized convention
 
 ---------------------------------------------------
 Written by Marco Bedini (marco.bedini@univ-amu.fr)
 ---------------------------------------------------
 """
 
+import inspect
 import os
 import sys
 import numpy as np
 import pandas as pd
 from nilearn.connectome import ConnectivityMeasure
-from sklearn.covariance import LedoitWolf, EmpiricalCovariance, GraphicalLassoCV
+from sklearn.base import clone
+from sklearn import covariance as skcov
 
 # ============================================================
-# Covariance estimator
+# Covariance estimator — tag from the command line
 #
-# See docstring above. Required as sys.argv[1] — no silent default.
+# ESTIMATOR_TAG is passed as sys.argv[1] by the SLURM submit script
+# (submit_nilearn_compute_partial_corr_job.py), which owns the choice of
+# estimator as a run-configuration decision. There is NO silent default:
+# running without an explicit choice on the cluster would make it too
+# easy to lose track of which variant a given job produced.
+#
+# The tag -> sklearn class mapping lives in rest-settings.yml
+# ("cov_estimators") and is resolved below, right after the settings are
+# loaded. Output filenames are tagged with ESTIMATOR_TAG so that runs
+# with different estimators never overwrite each other on disk.
 # ============================================================
-
-VALID_ESTIMATORS = ("raw", "ledoit-wolf", "graphical-lasso")
 
 if len(sys.argv) < 2:
     print(
         "ERROR: no covariance estimator specified.\n"
         f"  Usage: python {sys.argv[0]} <estimator>\n"
-        f"  Accepted: {', '.join(VALID_ESTIMATORS)}\n"
+        "  Accepted tags: see 'cov_estimators' in rest-settings.yml\n"
         "  This should normally be set via submit_nilearn_compute_partial_corr_job.py, "
         "not called directly."
     )
     sys.exit(1)
 
 ESTIMATOR_TAG = sys.argv[1]
-if ESTIMATOR_TAG not in VALID_ESTIMATORS:
-    print(
-        f"ERROR: unrecognised estimator '{ESTIMATOR_TAG}'.\n"
-        f"  Accepted: {', '.join(VALID_ESTIMATORS)}"
+
+
+def partial_corr_matrix(X, cov_estimator):
+    """Return the (n_features x n_features) partial correlation matrix of X.
+
+    A fresh ConnectivityMeasure is built on every call on purpose: recent
+    nilearn versions validate each fit_transform() against the n_features_in_
+    stored by the previous fit on the same object, and X here has a
+    different number of columns for different seeds (see module docstring).
+    cov_estimator is cloned so no fitted state is ever shared between calls.
+
+    standardize=None: has no effect for kind="partial correlation" (see
+    module docstring); None is the non-deprecated spelling of "off".
+    """
+    conn = ConnectivityMeasure(
+        kind="partial correlation",
+        cov_estimator=clone(cov_estimator),
+        standardize=None,
     )
-    sys.exit(1)
-
-if ESTIMATOR_TAG == "ledoit-wolf":
-    COV_ESTIMATOR = LedoitWolf()
-elif ESTIMATOR_TAG == "graphical-lasso":
-    COV_ESTIMATOR = GraphicalLassoCV()
-else:
-    COV_ESTIMATOR = EmpiricalCovariance()
-
-print(f"Covariance estimator: {ESTIMATOR_TAG}  (cov_estimator={COV_ESTIMATOR})")
+    return conn.fit_transform([X])[0]
 
 # ============================================================
 # Paths
@@ -228,6 +241,32 @@ HEMIS = [
 rest_settings_path = os.path.join(base_dir, project_dir, "rest-settings.yml")
 rest_settings      = load_settings([rest_settings_path])[0]
 RUNS          = rest_settings["runs"]
+
+# ------------------------------------------------------------
+# Covariance estimator: tag (sys.argv[1]) -> sklearn.covariance class,
+# as defined in rest-settings.yml ("cov_estimators")
+# The class is instantiated with its sklearn defaults
+# ------------------------------------------------------------
+COV_ESTIMATORS = rest_settings["cov_estimators"]
+
+if ESTIMATOR_TAG not in COV_ESTIMATORS:
+    print(
+        f"ERROR: unrecognised estimator '{ESTIMATOR_TAG}'.\n"
+        f"  Accepted (cov_estimators in rest-settings.yml): {', '.join(COV_ESTIMATORS)}"
+    )
+    sys.exit(1)
+
+cov_class_name = COV_ESTIMATORS[ESTIMATOR_TAG]
+cov_class      = getattr(skcov, cov_class_name, None)
+if not (inspect.isclass(cov_class) and hasattr(cov_class, "fit")):
+    print(
+        f"ERROR: cov_estimators['{ESTIMATOR_TAG}'] = '{cov_class_name}' "
+        "(rest-settings.yml) is not an estimator class in sklearn.covariance."
+    )
+    sys.exit(1)
+
+COV_ESTIMATOR = cov_class()
+print(f"Covariance estimator: {ESTIMATOR_TAG}  (cov_estimator={COV_ESTIMATOR})")
 
 # ============================================================
 # Subject loop
@@ -362,8 +401,8 @@ for subject in subjects:
             # ------------------------------------------------------
             # Step 3 — NaN imputation (must happen before Nilearn)
             #
-            # Expected cases: sub-22 run-02 (bbregister failure),
-            #                 sub-25 parcel 6mp (FOV truncation).
+            # Expected cases: sub-22 run-02 (bbregister failure)
+            #                 sub-25 parcel 6mp (FOV truncation)
             # ------------------------------------------------------
 
             cluster_ts = impute_nan_columns(cluster_ts, label=f"{subject}{run_tag} {label} seed")
@@ -396,8 +435,7 @@ for subject in subjects:
             n_clusters_used   = cluster_ts.shape[1]
 
             # Result matrices: rows = macro-regions, cols = ipsilateral target parcels
-            partial_r  = np.full((n_clusters_used, n_ipsi_parcels), np.nan)
-            partial_fz = np.full_like(partial_r, np.nan)
+            partial_fz = np.full((n_clusters_used, n_ipsi_parcels), np.nan)
 
             # Contralateral column indices and names (complement of ipsi_col_idx)
             ipsi_col_set        = set(ipsi_col_idx)
@@ -406,18 +444,13 @@ for subject in subjects:
             n_contra_parcels    = len(contra_col_idx)
 
             # Contralateral result matrices
-            partial_r_contra  = np.full((n_clusters_used, n_contra_parcels), np.nan)
-            partial_fz_contra = np.full_like(partial_r_contra, np.nan)
+            partial_fz_contra = np.full((n_clusters_used, n_contra_parcels), np.nan)
 
-            # Single ConnectivityMeasure instance reused for every (seed, target) pair.
-            # standardize=False: see Step 3b above — this argument has no
-            # effect for kind="partial correlation" either way, but is set
-            # explicitly to avoid implying nilearn does something it doesn't.
-            conn = ConnectivityMeasure(
-                kind="partial correlation",
-                cov_estimator=COV_ESTIMATOR,
-                standardize=False,
-            )
+            # NOTE: no ConnectivityMeasure is created here. A fresh one is built
+            # per (seed, target) fit inside partial_corr_matrix() — the number of
+            # columns in X varies with the seed, and reusing one instance raises
+            # "X has N features, but ConnectivityMeasure is expecting M features"
+            # on nilearn >= 0.13. See the module docstring.
 
             for i_cl, cl_name in enumerate(cluster_names_used):
 
@@ -457,11 +490,9 @@ for subject in subjects:
                         parcel_ts[:, conditioning_idx],
                     ])
 
-                    C = conn.fit_transform([X])[0]
+                    C = partial_corr_matrix(X, COV_ESTIMATOR)
 
-                    r = C[0, 1]
-                    partial_r[i_cl,  i_target] = r
-                    partial_fz[i_cl, i_target] = np.arctanh(r)
+                    partial_fz[i_cl, i_target] = np.arctanh(C[0, 1])
 
                 # --- Contralateral targets ---
                 # No self-correlation masking needed (seed is ipsilateral, target is
@@ -488,11 +519,9 @@ for subject in subjects:
                         parcel_ts[:, conditioning_idx],
                     ])
 
-                    C = conn.fit_transform([X])[0]
+                    C = partial_corr_matrix(X, COV_ESTIMATOR)
 
-                    r = C[0, 1]
-                    partial_r_contra[i_cl,  i_target] = r
-                    partial_fz_contra[i_cl, i_target] = np.arctanh(r)
+                    partial_fz_contra[i_cl, i_target] = np.arctanh(C[0, 1])
 
             print(
                 f"  [{label}] Partial corr: "
@@ -549,9 +578,7 @@ for subject in subjects:
             # task-constrained script's subject-level convention (Fisher-z
             # only) and the pipeline-wide design principle stated throughout:
             # average in Fisher-z space, recover r only at the reporting
-            # stage via tanh(). Pearson r is still computed in memory
-            # (partial_r / partial_r_contra, directly from Nilearn, before
-            # arctanh()) — it is simply no longer written to disk here.
+            # stage via tanh().
             #
             # cluster_names_used may be a subset of clusters if any seed masks
             # were empty — the grid is initialised to NaN so missing rows

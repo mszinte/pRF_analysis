@@ -61,12 +61,12 @@ server_project = sys.argv[4]
 mode = sys.argv[5]   # "task-free" or "task-constrained"
 proc_time = sys.argv[6]
 
-# Covariance estimator — now required for BOTH modes, for consistency.
+# Covariance estimator — now required for BOTH modes, for consistency
 # The task-free script conditions on all 106 bilateral MMP parcels (larger
 # and likely at least as collinear a regressor set as the 24 macro-regions
-# used in task-constrained), so the same estimator choice applies there too.
+# used in task-constrained), so the same estimator choice applies there too
 # The job script and log filenames are tagged with it so concurrent
-# submissions of different estimators never collide.
+# submissions of different estimators never collide
 VALID_ESTIMATORS = ("raw", "ledoit-wolf", "graphical-lasso")
 
 if len(sys.argv) < 8:
