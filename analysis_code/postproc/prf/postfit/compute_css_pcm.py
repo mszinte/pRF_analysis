@@ -162,6 +162,11 @@ if subject != 'template_avg':
         # AVANT : (lignes ajoutees)
         geo_surfs = {'lh': surf_lh, 'rh': surf_rh}
         nb_procs = int(os.environ.get('SLURM_CPUS_PER_TASK', 1))
+        # [PCM MEMORY] worker processes created once per format, before geo_cache and the data grow: a pool forked
+        # at each task / averaging method copied the whole parent (geo_cache of the previous steps) into every
+        # worker and ran out of memory at the last step (bio7 sub-4204762, 170k loo-avg, OSError Cannot allocate memory)
+        # AVANT : pool created inside the loop with multiprocessing.get_context('fork').Pool(nb_procs)
+        geo_pool = multiprocessing.get_context('fork').Pool(nb_procs) if nb_procs > 1 else None
 
         # [CORRECTION #74] cache {(hemi, surf_idx): (patch idx, distances geodesiques)} : le patch ne depend ni des donnees
         # ni de la ROI (le masque de ROI est applique a la lecture), donc il est reutilise pour toutes les ROI,
@@ -324,9 +329,10 @@ if subject != 'template_avg':
                         todo = [key for key in dict.fromkeys(todo) if key not in geo_cache]
                         print(f'Geodesic patches to compute: {len(todo)} on {nb_procs} core(s) (elapsed {datetime.datetime.now() - start_time})')
                         if len(todo) > 0:
-                            with multiprocessing.get_context('fork').Pool(nb_procs) as pool:
-                                for key, patch in zip(todo, pool.imap(geo_patch_worker, todo, chunksize=20)):
-                                    geo_cache[key] = patch
+                            # [PCM MEMORY] AVANT : with multiprocessing.get_context('fork').Pool(nb_procs) as pool:
+                            patch_iter = geo_pool.imap(geo_patch_worker, todo, chunksize=20) if geo_pool is not None else map(geo_patch_worker, todo)
+                            for key, patch in zip(todo, patch_iter):
+                                geo_cache[key] = patch
                         print(f'Geodesic patches done (elapsed {datetime.datetime.now() - start_time})')
 
                         # Create empty results
@@ -442,6 +448,10 @@ if subject != 'template_avg':
         # [CORRECTION #74] liberation memoire avant le format suivant
         # AVANT : (ligne ajoutee)
         del geo_cache
+        # [PCM MEMORY] worker processes of this format closed
+        if geo_pool is not None:
+            geo_pool.close()
+            geo_pool.join()
 
 # template_avg median
 elif subject == 'template_avg':

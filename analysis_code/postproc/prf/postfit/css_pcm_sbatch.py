@@ -72,9 +72,14 @@ cluster_name  = analysis_info['cluster_name']
 # AVANT : nb_procs = 8
 # AVANT : memory_val = 48
 # AVANT : hour_proc = 25
-nb_procs = 16
+# [PCM RESOURCES] 16 cores ran out of memory on a subject with many active vertices (bio7 sub-2101067153: each
+# forked worker copies the parent memory, OSError Cannot allocate memory) and needed > 4 h: 8 cores and 12 h
+# AVANT : nb_procs = 16
+# AVANT : memory_val = 200
+# AVANT : hour_proc = 4
+nb_procs = 8
 memory_val = 200
-hour_proc = 4
+hour_proc = 12
 
 # Set folders
 log_dir = "{}/{}/derivatives/pp_data/{}/log_outputs".format(

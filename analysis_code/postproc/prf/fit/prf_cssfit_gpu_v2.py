@@ -26,6 +26,10 @@ Changes compared with prf_cssfit_gpu.py (see "[V2]" comments):
 4. [V2-MODEL] CSS model = prfmodel.models.prf.Gaussian2DCSSPRFModel.
 5. [V2-GAUSS] the Gaussian fit is also saved (same layout, n = 1).
 6. Removed: unused imports, a first css_adapter that was overwritten, unused n_batches.
+7. [V2-EPS] SGD settings read from the analysis yml (all optional, defaults = previous behaviour):
+   css_n_init (0.5), sgd_num_steps (1000), sgd_learning_rate (0.01), sgd_adam_epsilon (keras default 1e-7).
+   The SGD loss is a mean over all vertices: with a whole hemisphere (~370 000 vertices) of z-scored data the
+   gradient of n falls below Adam's epsilon and n stays at css_n_init (bio7); sgd_adam_epsilon: 1e-12 fixes it.
 -----------------------------------------------------------------------------------------
 Input(s): same as prf_cssfit_gpu.py
 sys.argv[1]: main project directory
@@ -105,6 +109,9 @@ n_lo, n_hi = analysis_info['n_th']                                              
 n_init = analysis_info.get('css_n_init', 0.5)                                      # [V2-N] starting n for every vertex
 sgd_steps = analysis_info.get('sgd_num_steps', 1000)
 sgd_lr = analysis_info.get('sgd_learning_rate', 0.01)
+sgd_eps = analysis_info.get('sgd_adam_epsilon', None)                                # [V2-EPS] None = keras default (1e-7)
+adam_kwargs = {} if sgd_eps is None else {'epsilon': float(sgd_eps)}
+print(f"SGD: {sgd_steps} steps, learning rate {sgd_lr}, Adam epsilon {sgd_eps if sgd_eps is not None else 'keras default'}, n init {n_init}")
 
 # Screen settings from the task-<task>_events.json files (optional override in the analysis yml)
 task_name = input_fn.split("task-")[1].split("_")[0]
@@ -203,7 +210,7 @@ _, gaussian_params = ls_fitter.fit(data=data_clean.T, parameters=grid_params, sl
                                    intercept_name="baseline", batch_size=None)
 gauss_sgd = SGDFitter(model=prf_model, stimulus=stimulus, compile_step=True,
                       adapter=Adapter([ParameterTransform(["sigma"], host_safe(ops.log), host_safe(ops.exp))]),
-                      optimizer=keras.optimizers.Adam(learning_rate=sgd_lr))
+                      optimizer=keras.optimizers.Adam(learning_rate=sgd_lr, **adam_kwargs))
 gauss_history, gaussian_params = gauss_sgd.fit(data=data_clean.T, init_parameters=gaussian_params,
                                                fixed_parameters=["weight_deriv"], num_steps=sgd_steps)
 
@@ -221,7 +228,7 @@ _, css_init = LeastSquaresFitter(model=css_model, stimulus=stimulus).fit(
 css_adapter = Adapter([ParameterTransform(["sigma"], host_safe(ops.log), host_safe(ops.exp)),
                        bounded_transform(["n"], n_lo, n_hi)])
 css_sgd = SGDFitter(model=css_model, stimulus=stimulus, adapter=css_adapter, compile_step=True,
-                    optimizer=keras.optimizers.Adam(learning_rate=sgd_lr))
+                    optimizer=keras.optimizers.Adam(learning_rate=sgd_lr, **adam_kwargs))
 css_history, css_params = css_sgd.fit(data=data_clean.T, init_parameters=css_init,
                                       fixed_parameters=["weight_deriv"], num_steps=sgd_steps)
 print("All fitted!!")

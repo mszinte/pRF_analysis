@@ -9,12 +9,12 @@ cluster_name:
 
 # ----------- Dataset description -----------
 subjects:
-  description: "Pipeline subjects (pp_data and pycortex): sub-XX_ses-YY as session_as_subject is True (same as CRASH, fMRIPrep sessionwise). sub-2100822706 set aside for now (different anatomy: acq-UNI_T1w and MP2RAGE badly named, waiting for answers). TODO: remove the session from the subject name later (pycortex etc.) as in other projects"
-  value: ["sub-2100546051_ses-01", "sub-2101067153_ses-01", "sub-2586443_ses-01", "sub-3242715_ses-01", "sub-4204762_ses-01"]
+  description: "Pipeline subjects (pp_data and pycortex): sub-XX without session (not longitudinal, as amblyo7T_prf). fMRIPrep ran sessionwise (as CRASH): freesurfer subjects are named sub-XX_ses-01 and imported in pycortex as sub-XX. sub-2100822706 set aside for now (different anatomy: acq-UNI_T1w and MP2RAGE badly named, waiting for answers)"
+  value: ["sub-2100546051", "sub-2101067153", "sub-2586443", "sub-3242715", "sub-4204762"]
 
 session_as_subject:
-  description: "Each session is processed as a separate subject sub-XX_ses-YY in pp_data and pycortex (fMRIPrep sessionwise, freesurfer sub-XX_ses-YY, see get_bids_subject_sessions in utils/settings_utils.py). True for bio7 to follow the CRASH pipeline (one session per subject)"
-  value: True
+  description: "Each session processed as a separate subject sub-XX_ses-YY in pp_data and pycortex (see get_bids_subject_sessions in utils/settings_utils.py). False for bio7: one session per subject, pipeline subjects are sub-XX (freesurfer subjects remain sub-XX_ses-01)"
+  value: False
   levels: [True, False]
 
 sessions:
