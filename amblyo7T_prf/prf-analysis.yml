@@ -21,7 +21,7 @@ TRs:
 
 output_folder: 
   description: "Name of the folder created to save all outputs of this analysis"
-  value: "prfmodel_designA"
+  value: "prfmodel"
 
 # ------------- Preprocessing settings -------------------
 avg_methods: 
@@ -69,6 +69,23 @@ fake_screen_size_cm:
   description: "Square design matrix spanning the screen WIDTH (1024 x 768 stimulus video padded to a square)"
   units: "cm"
   value: [67.9, 67.9]
+
+# ------------------- GPU fit settings (prf_cssfit_gpu_v2.py) -------------------
+css_n_init:
+  description: "Starting value of the CSS exponent n for every vertex (prf_cssfit_gpu_v2.py)"
+  value: 0.5
+
+sgd_num_steps:
+  description: "Number of Adam steps of the Gaussian and CSS SGD fits (prf_cssfit_gpu_v2.py)"
+  value: 1000
+
+sgd_learning_rate:
+  description: "Adam learning rate of the Gaussian and CSS SGD fits (prf_cssfit_gpu_v2.py)"
+  value: 0.01
+
+sgd_adam_epsilon:
+  description: "Adam epsilon (prf_cssfit_gpu_v2.py). The SGD loss is a mean over all vertices: with a whole hemisphere of z-scored data the gradient of n falls below the keras default (1e-7) and n stays at css_n_init. 1e-7 = keras default, value used for the existing prfmodel fits of amblyo7T (psc data: n was optimized)."
+  value: 1.0e-7
 
 grid_mu_extent:
   description: "Grid eccentricity range relative to the stimulus half-extent (as prfmodel grid_values_2d_prf)"
