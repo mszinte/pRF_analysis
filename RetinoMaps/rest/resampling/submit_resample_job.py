@@ -10,15 +10,18 @@ sys.argv[1]: main project directory
 sys.argv[2]: project name (corresponds to directory)
 sys.argv[3]: group (e.g. 327)
 sys.argv[4]: server project (e.g. b327)
-sys.argv[5]: script name to run:
+sys.argv[5]: resampling type: "label" (-label-resample) or "metric" (-metric-resample -largest)
 sys.argv[6]: runtime (e.g. 1:00:00)
 -----------------------------------------------------------------------------------------
 Output(s):
 .sh file to execute in server
 -----------------------------------------------------------------------------------------
+Note:
+The resampling method (adap-bary or bary) is set with METHOD inside each .sh script
+-----------------------------------------------------------------------------------------
 Example:
 cd projects/pRF_analysis/RetinoMaps/rest/resampling
-python submit_resample_job.py /scratch/mszinte/data RetinoMaps 327 b327 adap-bary 0:30:00
+python submit_resample_job.py /scratch/mszinte/data RetinoMaps 327 b327 label 0:30:00
 -----------------------------------------------------------------------------------------
 Written by Marco Bedini (marco.bedini@univ-amu.fr)
 """
@@ -36,25 +39,26 @@ main_dir = sys.argv[1]
 project_dir = sys.argv[2]
 group = sys.argv[3]
 server_project = sys.argv[4]
-mode = sys.argv[5]   # "adap-bary" or "bary"
-proc_time = sys.argv[6] #
+resample_type = sys.argv[5]   # "label" or "metric"
+proc_time = sys.argv[6]
 
 # Define which way you want to resample
-# Adap-bary is recommended for this scenario
-# Largest flag is applied by default because is the only way to get discrete values
-if mode == "adap-bary":
-    script_name = "resample_to_fsLR91k_adap-bary.sh"   # -largest is always applied inside the script
-elif mode == "bary":
-    script_name = "resample_to_fsLR91k_bary.sh"
+# Label resampling is recommended: area-weighted label vote, discrete values by construction
+# Metric resampling applies -largest inside the script to keep discrete values
+if resample_type == "label":
+    script_name = "resample_to_fsLR91k_label.sh"
+elif resample_type == "metric":
+    script_name = "resample_to_fsLR91k_metric.sh"
+else:
+    raise ValueError(
+        "Invalid resampling type. Use either 'label' or 'metric'. "
+        f"Got: {resample_type}"
+    )
 
 memory_val = 20 # GB
 nb_procs = 16 # number of CPUs
 cluster_name = 'genoa'
-job_suffix = "workbench"
-
-# Define permission commands
-chmod_cmd = "chmod -Rf 771 {}/{}".format(main_dir, project_dir)
-chgrp_cmd = "chgrp -Rf {} {}/{}".format(group, main_dir, project_dir)
+job_suffix = f"workbench_{resample_type}"
 
 # Make directories
 logs_dir = f'{main_dir}/{project_dir}/derivatives/pp_data/log_outputs'
@@ -80,14 +84,13 @@ slurm_cmd = f"""#!/bin/bash
 script_dir = os.path.dirname(os.path.abspath(__file__))
 your_script_path = os.path.join(script_dir, script_name)
 
+# Permissions are set inside the .sh script, only on the seed and target output folders
 main_cmd = "bash {}".format(your_script_path)
-chmod_cmd = f"chmod -Rf 771 {main_dir}/{project_dir}"
-chgrp_cmd = f"chgrp -Rf {group} {main_dir}/{project_dir}"
 
 # Create job script
 sh_fn = f"{job_dir}/resample_to_91k_all_{job_suffix}.sh"
 with open(sh_fn, 'w') as of:
-    of.write(f"{slurm_cmd}\n{main_cmd}\n{chmod_cmd}\n{chgrp_cmd}\n")
+    of.write(f"{slurm_cmd}\n{main_cmd}\n")
 
 # Submit job
 print("Submitting {} to queue".format(sh_fn))
