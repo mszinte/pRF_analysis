@@ -96,7 +96,7 @@ fi
 			"$OUT_DIR2/sub-${i}_91k_intertask_Sac-Pur-pRF_rh_renamed_cmap_${METHOD}.label.gii" \
 			$AREA_R;
 
-		### 5. Mask the pRF + GLM results with the Glasser macro-regions
+		### 5. Mask the intertask results with the Glasser macro-regions
 		wb_command -label-mask "$OUT_DIR2/sub-${i}_91k_intertask_Sac-Pur-pRF_lh_renamed_cmap_${METHOD}.label.gii" \
 			"$ATLAS/mmp1/atlas-Glasser_space-fsLR_den-32k_filtered_ROIs_left_hemi.shape.gii" \
 			"$OUT_DIR2/sub-${i}_91k_intertask_Sac-Pur-pRF_lh_renamed_masked_cmap_${METHOD}.label.gii";

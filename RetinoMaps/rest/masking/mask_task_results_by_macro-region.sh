@@ -39,10 +39,12 @@ do
 
   done
   
+  # Change file permissions
+  chmod -Rf 771 "$OUT_DIR1"
+  chgrp -Rf 327 "$OUT_DIR1"
+  chmod -Rf 771 "$OUT_DIR2"
+  chgrp -Rf 327 "$OUT_DIR2"
+  
 done
 
-# Change file permissions
-chmod -Rf 771 "$OUT_DIR1"
-chgrp -Rf 327 "$OUT_DIR1"
-chmod -Rf 771 "$OUT_DIR2"
-chgrp -Rf 327 "$OUT_DIR2"
+
