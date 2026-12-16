@@ -86,3 +86,26 @@ Analyses are run on individual participant (**sub-0X**) surface (**fsnative**) o
 - [x] Make pRF parameters eye comparison TSV [make_ecc_comp_tsv.py](postproc/prf/postfit/make_ecc_comp_tsv.py) or [make_ecc_comp_tsv.sh](postproc/prf/postfit/make_ecc_comp_tsv.sh)
 - [x] Make pRF parameters eye comparison figures [make_ecc_comp_fig.py](postproc/prf/postfit/make_ecc_comp_fig.py) or [make_ecc_comp_fig.sh](postproc/prf/postfit/make_ecc_comp_fig.sh)
 - [x] Copy subject figures to group folders [copy_subject_figs_to_group.py](postproc/prf/postfit/copy_subject_figs_to_group.py) or [copy_subject_figs_to_group.sh](postproc/prf/postfit/copy_subject_figs_to_group.sh)
+
+#### Ocular dominance (OD) analysis
+All steps run per subject and per group (group-patient, group-control) with their `.sh`;
+group-control must be run before group-patient (the group-patient figures also show the controls).
+FE-LE / AE-RE: patients = fellow / amblyopic eye, controls = left / right eye.
+- [x] Make OD images: GLM of each eye on the common pRF regressor of both eyes, OD index and z [make_od_img.py](postproc/prf/postfit/make_od_img.py) or [make_od_img.sh](postproc/prf/postfit/make_od_img.sh)
+- [x] Make OD flatmaps and datasets with pycortex (right - left and FE-LE - AE-RE) [pycortex_maps_od.py](postproc/prf/postfit/pycortex_maps_od.py) or [pycortex_maps_od.sh](postproc/prf/postfit/pycortex_maps_od.sh)
+- [ ] Make OD TSV: vertices, subject summary (% FE-LE, OD index), group tests (Wilcoxon, FDR), OD vs acuity (Spearman, with and without sub-05) [make_od_tsv.py](postproc/prf/postfit/make_od_tsv.py) or [make_od_tsv.sh](postproc/prf/postfit/make_od_tsv.sh)
+- [ ] Make OD map reproducibility TSV: split halves of the runs, crossed-labels control, group tests [make_od_reproducibility_tsv.py](postproc/prf/postfit/make_od_reproducibility_tsv.py) or [make_od_reproducibility_tsv.sh](postproc/prf/postfit/make_od_reproducibility_tsv.sh)
+- [ ] Make OD figures: % FE-LE, OD index, per subject bars and violins, OD vs acuity [make_od_fig.py](postproc/prf/postfit/make_od_fig.py) or [make_od_fig.sh](postproc/prf/postfit/make_od_fig.sh)
+- [ ] Make OD map reproducibility figures: group bars, crossed-labels control, heat map, r vs OD [make_od_reproducibility_fig.py](postproc/prf/postfit/make_od_reproducibility_fig.py) or [make_od_reproducibility_fig.sh](postproc/prf/postfit/make_od_reproducibility_fig.sh)
+- [ ] Paper figures (zoomed flatmap patches, figure assembly): notebook in [paper_figures](paper_figures) loading the outputs above
+- Old exploratory notebooks: [paper_figures/old_versions](paper_figures/old_versions), [paper_figures/non_essential](paper_figures/non_essential), [paper_figures/subject_investigations](paper_figures/subject_investigations)
+
+Commands (from `postproc/prf/postfit`):
+```
+sh make_od_img.sh ~/projects amblyo7T_prf /scratch/mszinte/data prf 327
+sh pycortex_maps_od.sh ~/projects amblyo7T_prf /scratch/mszinte/data prf n
+sh make_od_tsv.sh ~/projects amblyo7T_prf /scratch/mszinte/data prf 327
+sh make_od_reproducibility_tsv.sh ~/projects amblyo7T_prf /scratch/mszinte/data prf 327
+sh make_od_fig.sh ~/projects amblyo7T_prf /scratch/mszinte/data prf 327
+sh make_od_reproducibility_fig.sh ~/projects amblyo7T_prf /scratch/mszinte/data prf 327
+```

@@ -6,8 +6,13 @@ Goal of the script:
 Create flatmap plots and dataset of the ocular dominance (OD) results
 (output of make_od_img.py). Vertices are thresholded with the pRF analysis
 thresholds applied to both eyes, and the transparency follows the mean pRF R2
-of both eyes. Colour: left eye stronger = red (left of the colour bar),
-right eye stronger = blue (right of the colour bar).
+of both eyes.
+Maps:
+- od, od_z: right - left (left eye stronger = red, right eye stronger = blue)
+- od_fe_ae, od_z_fe_ae: FE-LE - AE-RE (patients: fellow - amblyopic eye, controls:
+  left - right eye; FE-LE stronger = red, AE-RE stronger = blue), the orientation of
+  the OD figures (make_od_fig.py). Paper figures (zoomed patches) are made in a
+  notebook that loads the datasets saved here.
 -----------------------------------------------------------------------------------------
 Input(s):
 sys.argv[1]: main project directory
@@ -47,12 +52,15 @@ import os
 import sys
 import cortex
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 
 # Personal import
+sys.path.insert(0, "{}/../../../utils".format(os.getcwd()))
 sys.path.append("{}/../../../../analysis_code/utils".format(os.getcwd()))
 from pycortex_utils import draw_cortex, set_pycortex_config_file, load_surface_pycortex
 from settings_utils import load_settings
+from od_utils import eye_roles
 
 # Inputs
 main_dir = sys.argv[1]
@@ -85,12 +93,20 @@ dm_name = analysis_info["dm_name"]
 od_task_names = analysis_info['od_task_names']
 eyes = ['LeftEye', 'RightEye']
 
+# Eye roles (FE-LE / AE-RE) of the subject
+participants_df = pd.read_table(os.path.join(main_dir, project_dir, 'participants.tsv'))
+if subject in participants_df['participant_id'].values:
+    roles, subject_group = eye_roles(subject, participants_df)
+else:
+    roles, subject_group = None, None
+
 # Set pycortex db and colormaps
 cortex_dir = "{}/{}/derivatives/pp_data/cortex".format(main_dir, project_dir)
 set_pycortex_config_file(cortex_dir)
 
 # Maps settings (applied to right - left: left eye = low values = red, right eye = high values = blue)
 cmap_od = 'coolwarm_r'
+cmap_od_fe_ae = 'coolwarm'        # FE-LE - AE-RE: FE-LE stronger = high values = red
 
 # plot scales
 od_scale = analysis_info['flatmap_od_scale']
@@ -240,6 +256,47 @@ for normalization in normalizations:
                                   'overlay_fn': overlay_fn,
                                   'with_labels': True}
                     maps_names.append('od_z')
+
+                    # OD index and z oriented FE-LE - AE-RE (FE-LE stronger = red, AE-RE stronger = blue)
+                    if roles is not None:
+                        fe_le_first = roles['FE-LE'] == 'LeftEye'
+                        fe_label = 'fellow eye' if subject_group == 'patient' else 'left eye'
+                        ae_label = 'amblyopic eye' if subject_group == 'patient' else 'right eye'
+                        od_fe_ae_data = np.copy(od_mat[od_le_re_idx if fe_le_first else od_re_le_idx,...])
+                        od_fe_ae_data[all_th == False] = np.nan
+                        param_od_fe_ae = {'data': od_fe_ae_data,
+                                          'cmap': cmap_od_fe_ae,
+                                          'alpha': alpha,
+                                          'vmin': od_scale[0],
+                                          'vmax': od_scale[1],
+                                          'cbar': 'discrete',
+                                          'cortex_type': 'VertexRGB',
+                                          'description': 'Ocular dominance index (FE-LE - AE-RE)',
+                                          'curv_brightness': 0.6,
+                                          'curv_contrast': 0.2,
+                                          'add_roi': False,
+                                          'cbar_label': f'OD ({ae_label} <- -> {fe_label})',
+                                          'overlay_fn': overlay_fn,
+                                          'with_labels': True}
+                        maps_names.append('od_fe_ae')
+
+                        od_z_fe_ae_data = np.copy(od_mat[od_z_le_re_idx if fe_le_first else od_z_re_le_idx,...])
+                        od_z_fe_ae_data[all_th == False] = np.nan
+                        param_od_z_fe_ae = {'data': od_z_fe_ae_data,
+                                            'cmap': cmap_od_fe_ae,
+                                            'alpha': alpha,
+                                            'vmin': od_z_scale[0],
+                                            'vmax': od_z_scale[1],
+                                            'cbar': 'discrete',
+                                            'cortex_type': 'VertexRGB',
+                                            'description': 'Ocular dominance z (FE-LE - AE-RE)',
+                                            'curv_brightness': 0.6,
+                                            'curv_contrast': 0.2,
+                                            'add_roi': False,
+                                            'cbar_label': f'OD z ({ae_label} <- -> {fe_label})',
+                                            'overlay_fn': overlay_fn,
+                                            'with_labels': True}
+                        maps_names.append('od_z_fe_ae')
 
                     # draw flatmaps
                     volumes = {}

@@ -32,8 +32,8 @@ flatmap_tsnr_scale:
   value: [0, 150]
 
 flatmap_od_scale:
-  description: "Ocular dominance index (right - left) flatmap colorscale"
-  value: [-0.3, 0.3]
+  description: "Ocular dominance index flatmap colorscale (FE-LE - AE-RE)"
+  value: [-0.5, 0.5]
 
 flatmap_od_z_scale:
   description: "Ocular dominance z (right - left) flatmap colorscale"
@@ -320,11 +320,11 @@ ecc_range:
 
 size_range:
   description: "PRF size axis range in the ecc-size-pcm eye condition plot"
-  value: [0, 6]
+  value: [0, 4]
 
 pmc_range:
   description: "PRF CM axis range in the ecc-size-pcm eye condition plot"
-  value: [0, 30]
+  value: [0, 20]
 
 
 
@@ -423,3 +423,60 @@ ecc_comp_n_peripheral_range:
 ecc_comp_params:
   description: "Parameters computed in the ecc comparison analysis (excludes n_vert which has no CI)"
   value: ['prf_rsq', 'prf_size', 'prf_ecc', 'pcm_median', 'prf_n']
+
+# ------------- OCULAR DOMINANCE FIGURES -------------------
+od_target_subject:
+  description: "Subject highlighted in red in the OD figures (opposite dominance)"
+  value: "sub-05"
+
+od_target_color:
+  description: "Colour of the highlighted subject"
+  value: "rgba(220, 30, 30, 1)"
+
+od_ctrl_color:
+  description: "Colour of the controls in the OD figures"
+  value: "rgba(170, 170, 170, 1)"
+
+od_subject_symbols:
+  description: "Marker symbol of each subject (order: group-patient then group-control subjects)"
+  value: ["circle", "square", "diamond", "cross", "x", "triangle-up", "triangle-down", "triangle-left", "triangle-right", "pentagon", "hexagon", "star", "hourglass", "bowtie", "star-square", "diamond-tall", "hexagram", "octagon", "star-diamond", "circle-x"]
+
+od_sig_colors:
+  description: "Colour of the regression lines of the OD vs acuity figure (fdr: p FDR < 0.05, unc: p < 0.05 uncorrected, ns)"
+  value: {"fdr": "rgba(0, 0, 0, 1)", "unc": "rgba(150, 150, 150, 1)", "ns": "rgba(225, 225, 225, 1)"}
+
+od_hor_spacing:
+  description: "Horizontal space between ROI panels of the OD figures (px)"
+  value: 25
+
+od_legend_margin:
+  description: "Bottom space for the subject legend of the OD figures (px)"
+  value: 110
+
+od_index_tick_step:
+  description: "Tick step of the OD index axis"
+  value: 0.1
+
+od_violin_n_draw:
+  description: "Number of R2-weighted resampled vertices per violin"
+  value: 3000
+
+od_violin_bandwidth:
+  description: "Kernel bandwidth of the OD violins"
+  value: 0.04
+
+od_violin_ticks:
+  description: "OD index axis ticks of the violins"
+  value: [-0.6, -0.3, 0, 0.3, 0.6]
+
+od_clin_y_max:
+  description: "Top of the OD index axis of the OD vs acuity figure"
+  value: 0.4
+
+od_reproducibility_ticks:
+  description: "Correlation (r) axis ticks of the OD reproducibility figures"
+  value: [-0.2, 0, 0.2, 0.4, 0.6, 0.8]
+
+od_scatter_od_ticks:
+  description: "OD index axis ticks of the reproducibility vs OD figure"
+  value: [-0.4, -0.2, 0, 0.2, 0.4]
