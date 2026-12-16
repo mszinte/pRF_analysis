@@ -1,0 +1,296 @@
+
+# ------------- Main configuration -------------------
+analysis_task_names:
+  description: "Names of the tasks analysed with pRF methods"
+  value: ["BarsBarsRingsWedgesRightEye", "BarsBarsRingsWedgesLeftEye", "BarsBarsRightEye", "BarsBarsLeftEye", "RingsWedgesRightEye", "RingsWedgesLeftEye"]
+  to_check_label: ["BarsRightEye", "RingsRightEye", "WedgesRightEye", "BarsLeftEye", "RingsLeftEye", "WedgesLeftEye"]
+  full_analysis: ["BarsBarsRingsWedgesRightEye", "BarsBarsRingsWedgesLeftEye", "BarsBarsRightEye", "BarsBarsLeftEye", "RingsWedgesRightEye", "RingsWedgesLeftEye"]
+
+n_runs_analysis_task: 
+  description: "Numbers of runs of the pRF task"
+  value: 2
+
+TR: 
+  description: "Time repetition of the pRF tasks"
+  unit: "seconds"
+  value: 2
+
+TRs: 
+  description: "Number of TR of the pRF task"
+  value: 120
+
+output_folder: 
+  description: "Name of the folder created to save all outputs of this analysis"
+  value: "prfmodel"
+
+# ------------- Preprocessing settings -------------------
+avg_methods: 
+  description: "Name of the averaging or at default grouping of the data (e.g concat, single-run, avg, loo-avg)"
+  value: ["concat"]
+  levels: ["avg", "loo-avg", "concat", "single-run"]
+  level-description: 
+    avg: "averaging across runs"
+    loo-avg: "leave-one-out averaging across runs"
+    concat: "concatenation of runs"
+    runs: "single run analysis"
+    concat-residuals: "concatentation of runs minus prf prediction"
+
+# ------------- Screen and design matrix settings -------------------
+screen_size_pix: 
+  description: "Horizontal and vertical size of the pRF tasks display"
+  units: "pixels"
+  value: [1080, 1080]
+
+screen_size_cm: 
+  description: "Horizontal and vertical size of the pRF tasks display"
+  units: "cm"
+  value: [77.3, 43.5]
+
+screen_distance_cm:
+  description: "Distance between subject and display"
+  units: "cm"
+  value: 120
+
+dm_name: 
+  description: "Type/Name of design matrix used for pRF fit"
+  value: ""
+  levels: ["-vdm"]
+
+vdm_size_pix:
+  description: "Horizontal and vertical size of the pRF tasks visual design matrix"
+  units: "pixels"
+  value: [50, 50]
+
+dm_range: 
+  description: "Range of design matrix (visual, retinal and oculomotor) in dva. dm_range x dm_range."
+  value: 10
+
+fake_screen_size_cm:
+  description: "Square design matrix spanning the screen WIDTH (1024 x 768 stimulus video padded to a square)"
+  units: "cm"
+  value: [67.9, 67.9]
+
+# ------------------- GPU fit settings (prf_cssfit_gpu_v2.py) -------------------
+css_n_init:
+  description: "Starting value of the CSS exponent n for every vertex (prf_cssfit_gpu_v2.py)"
+  value: 0.5
+
+sgd_num_steps:
+  description: "Number of Adam steps of the Gaussian and CSS SGD fits (prf_cssfit_gpu_v2.py)"
+  value: 1000
+
+sgd_learning_rate:
+  description: "Adam learning rate of the Gaussian and CSS SGD fits (prf_cssfit_gpu_v2.py)"
+  value: 0.01
+
+sgd_adam_epsilon:
+  description: "Adam epsilon (prf_cssfit_gpu_v2.py). The SGD loss is a mean over all vertices: with a whole hemisphere of z-scored data the gradient of n falls below the keras default (1e-7) and n stays at css_n_init. 1e-7 = keras default, value used for the existing prfmodel fits of amblyo7T (psc data: n was optimized)."
+  value: 1.0e-7
+
+grid_mu_extent:
+  description: "Grid eccentricity range relative to the stimulus half-extent (as prfmodel grid_values_2d_prf)"
+  value: 2.0
+# ------------- Fit settings -------------------
+gauss_grid_nr:
+  description: "Number of grid samples per dimension for Gaussian grid search"
+  value: 36
+
+css_grid_nr:
+  description: "Number of grid samples for CSS exponent grid search"
+  value: 10
+
+max_ecc_size: 
+  description: "Maximum eccentricity and size value"
+  units: "dva"
+  value: 20
+
+prf_amplitude_bounds:
+  description: "Scaling factor of the pRF response (signal gain)"
+  # [NORMALIZATION] value is now a dict {normalization: bounds}, the code picks the
+  # entry matching the normalization being processed (KeyError if missing).
+  # AVANT : value: [0, 5]
+  # [NORMALIZATION] psc values = first guess, to adjust after a test fit (check vertices hitting the bounds)
+  value:
+    z-score: [0, 5]
+    psc: [0, 20]
+
+prf_baseline_bounds:
+  description: "Additive baseline (offset) of the BOLD signal"
+  # [NORMALIZATION] value is now a dict {normalization: bounds}, the code picks the
+  # entry matching the normalization being processed (KeyError if missing).
+  # AVANT : value: [-2, 2]
+  # [NORMALIZATION] psc values = first guess, to adjust after a test fit (check vertices hitting the bounds)
+  value:
+    z-score: [-2, 2]
+    psc: [-5, 5]
+
+hrf_1_bounds:
+  description: "Primary HRF parameter"
+  value: [0, 10]
+
+hrf_2_bounds:
+  description: "Secondary HRF parameter (fixed if lower=upper=0)"
+  value: [0, 0]
+
+n_th:
+  description: "Exponent controlling subadditive spatial summation (n < 1 = compression)"
+  value: [0.01, 1]
+  
+rsq_iterative_th: 
+  description: "R-square minimum threshold for iterative fit"
+  value: 0.01
+
+# ------------- Postfit settings -------------------
+ecc_th:
+  description: "Eccentricity range threshold for pRF post-fit analysis"
+  units: "dva"
+  value: [0.05, 20]
+
+size_th:
+  description: "Size range threshold for pRF post-fit analysis"
+  units: "dva"
+  value: [0.05, 20.0]
+
+rsqr_th:
+  description: "R-square minimum threshold for pRF post-fit analysis"
+  value: 0
+
+prf_amp_th: 
+  description: "pRF amplitude range threshold for pRF post-fit analysis"
+  # [NORMALIZATION] value is now a dict {normalization: bounds}, the code picks the
+  # entry matching the normalization being processed (KeyError if missing).
+  # AVANT : value: [-6, 6]
+  # [NORMALIZATION] psc values = first guess, to adjust after a test fit (check vertices hitting the bounds)
+  value:
+    z-score: [-6, 6]
+    psc: [-20, 20]
+
+stats_th: 
+  description: "p value minimum threshold for pRF post-fit analysis"
+  value: 0.05
+
+vertex_pcm_rad:
+  description: "Radius (in mm) of vertex-vertex geodesic distance for population cortical magnification analysis"
+  value: 30
+
+pcm_surf_type:
+  description: "Pycortex surface used for vertex-vertex geodesic distances of the population cortical magnification analysis"
+  value: "fiducial"
+  levels: ["fiducial", "flat"]
+  level-description:
+    fiducial: "3D mid-surface between white matter and pial surfaces (distances along the folded cortex)"
+    flat: "flattened surface (distances distorted by flattening and cuts)"
+    
+maps_names_gauss: 
+  description: "PRF Gaussian analysis maps names of gifti files"
+  value: ["prf_rsq", "prf_ecc", "polar_real", "polar_imag", "prf_size", "amplitude", "baseline", "prf_x", "prf_y", "hrf_1", "hrf_2"]
+  
+maps_names_css:
+  description: "PRF CSS analysis maps names of gifti files"
+  value: ["prf_rsq", "prf_ecc", "polar_real", "polar_imag", "prf_size", "amplitude", "baseline", "prf_x", "prf_y", "hrf_1", "hrf_2", "prf_n"]
+
+maps_names_css_loo: 
+  description: "PRF CSS analysis maps names for leave-one-out dataset of gifti files"
+  value: ["prf_rsq", "prf_ecc", "polar_real", "polar_imag", "prf_size", "amplitude", "baseline", "prf_x", "prf_y", "hrf_1", "hrf_2", "prf_n", "prf_loo_rsq"]
+  
+maps_names_pcm: 
+  description: "PRF cortical magnification analysis maps names of gifti files"
+  value: ["n_neighbor", "pcm_median", "vert_geo_dist_median", "vert_prf_dist_median"]
+
+maps_names_css_stats: 
+  description: "PRF CSS stats maps names of gifti files"
+  value: ["slope", "intercept", "rvalue", "pvalue", "stderr", "trs", "corr_pvalue_5pt", "corr_pvalue_1pt"]
+
+maps_names_css_od:
+  description: "Ocular dominance maps names of gifti files (GLM betas of each eye on the common pRF regressor of both eyes)"
+  value: ["od_beta_le", "od_beta_re", "od_se_le", "od_se_re", "od_le_re", "od_re_le", "od_z_le_re", "od_z_re_le"]
+
+od_task_names:
+  description: "Concatenated tasks (without the eye label) used to compute the ocular dominance between eyes"
+  value: ["BarsBarsRingsWedges"]
+
+# ------------- ROIS -------------------
+rois_methods:
+  description: "Method use to define ROIS, defined for each format"
+  value: 
+    fsnative: ["rois-group-mmp"]
+    170k: ["rois-group-mmp"]
+  levels: ["rois-drawn", "rois-group-mmp"]
+  level-description: 
+    rois-drawn: "ROIs hand-drawn using Inskape as defined in rois-drawn (see below)"
+    rois-group-mmp: "ROIS based on grouped mmp glasser atlas parcelations as defined in rois_mmp_groups (see below)"
+
+rois_to_plot: 
+  description: "Wich rois to plot in rois plot"
+  value: "roi_mmp"
+  levels: ["roi", "roi_mmp"]
+  description:
+    roi: "plot the rois defined in rois-drawn or keys rois-group-mmp"
+    roi_mmp: "plot the subparcelation contain in values of rois-group-mmp"
+
+rois-drawn: 
+  description: "List of regions of interest drawn using Inskape"
+  value: ["V1", "V2", "V3", "V3AB", "LO", "VO", "hMT+"]
+
+# rois-group-mmp: 
+#   description: "List of Glasser MMP atlas parcelations grouped to form an ROI"
+#   value: 
+#     V1: ["V1"]
+#     V2: ["V2"]
+#     V3: ["V3", "V4"]
+#     V3AB: ["V3A", "V3B", "V3CD"]
+#     LO: ["LO1", "LO2", "LO3"] 
+#     VO: ["V8", "PIT", "PH", "FFC", "VMV1", "VMV2", "VMV3", "VVC"]
+#     hMT+: ["V4t", "MST", "MT", "FST"]
+
+# rois-group-mmp:
+#   description: "List of Glasser MMP atlas parcelations"
+#   value:
+#     V1: ["V1"]
+#     V2: ["V2"]
+#     V3: ["V3"]
+#     V4: ["V4"]
+#     V3A: ["V3A"]
+#     V3B: ["V3B"]
+#     V3CD: ["V3CD"]
+#     LO1: ["LO1"]
+#     LO2: ["LO2"]
+#     LO3: ["LO3"]
+#     V8: ["V8"]
+#     PIT: ["PIT"]
+#     PH: ["PH"]
+#     FFC: ["FFC"]
+#     VMV1: ["VMV1"]
+#     VMV2: ["VMV2"]
+#     VMV3: ["VMV3"]
+#     VVC: ["VVC"]
+#     V4t: ["V4t"]
+#     MST: ["MST"]
+#     MT: ["MT"]
+#     FST: ["FST"]
+
+rois-group-mmp:
+  description: "List of Glasser MMP atlas parcelations"
+  value:
+    V1: ["V1"]
+    V2: ["V2"]
+    V3: ["V3"]
+    V4: ["V4"]
+    V3A: ["V3A"]
+    V3B: ["V3B"]
+    LO1: ["LO1"]
+    LO2: ["LO2"]
+  
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+  
+

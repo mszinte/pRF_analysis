@@ -209,6 +209,22 @@ od_task_names:
   description: "Concatenated tasks (without the eye label) used to compute the ocular dominance between eyes"
   value: ["BarsBarsRingsWedges"]
 
+od_min_vertices:
+  description: "Minimum number of vertices (after pRF thresholds of both eyes) to compute the OD of a subject in a ROI"
+  value: 10
+
+od_clin_excluded_subjects:
+  description: "Subjects removed in the second version of the OD vs acuity correlation (dashed line)"
+  value: ["sub-05"]
+
+od_splits:
+  description: "Split halves of the 4 runs (0: Bars01, 1: Bars02, 2: Rings, 3: Wedges) used for the OD map reproducibility"
+  value: [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]
+
+od_crossed_split:
+  description: "Index (0-based) of the split of od_splits used for the crossed-labels negative control"
+  value: 0
+
 # ------------- ROIS -------------------
 rois_methods:
   description: "Method use to define ROIS, defined for each format"

@@ -1356,3 +1356,331 @@ def ecc_comp_plot(df, df_stats, figure_info, eye_conditions, show_stats=True):
         margin_l=100, margin_t=120, margin_r=50, margin_b=120)
 
     return fig
+
+# -----------------------------------------------------------------------------------------
+# Ocular dominance (OD) figures
+# -----------------------------------------------------------------------------------------
+def od_template():
+    """Plotly template and specs shared by the OD figures."""
+    template_specs = dict(axes_color="rgba(0, 0, 0, 1)", axes_width=2, axes_font_size=15,
+                          bg_col="rgba(255, 255, 255, 1)", font='Arial', title_font_size=15, rois_plot_width=1.5)
+    return template_specs, plotly_template(template_specs)
+
+
+def od_subject_symbols(subjects, figure_info):
+    """One marker symbol per subject (order of the subjects given), same in every OD figure."""
+    symbols = figure_info['od_subject_symbols']
+    return {s: symbols[i % len(symbols)] for i, s in enumerate(subjects)}
+
+
+def od_stars(p):
+    """Stars of a p-value."""
+    if not np.isfinite(p): return ''
+    return '***' if p < 0.001 else '**' if p < 0.01 else '*' if p < 0.05 else ''
+
+
+def od_subject_legend(fig, subjects, symbols, figure_info, groups_of):
+    """Legend under the figure: one entry per subject (symbol + number, A = amblyope, C = control)."""
+    target = figure_info['od_target_subject']
+    for s in subjects:
+        fig.add_trace(go.Scatter(x=[None], y=[None], mode='markers',
+                                 name='{} ({})'.format(s[-2:], 'A' if groups_of[s] == 'patient' else 'C'),
+                                 marker=dict(symbol=symbols[s], size=9,
+                                             color=figure_info['od_target_color'] if s == target else 'rgba(0,0,0,0.7)')),
+                      row=1, col=1)
+
+
+def od_rois_layout(figure_info, n_bars):
+    """Width, height and horizontal spacing of a one-row figure with one panel per ROI."""
+    rois = figure_info['rois']
+    fig_margin = figure_info['rois_fig_margin']
+    cols = len(rois)
+    hor_spacing_px = figure_info['od_hor_spacing']
+    fig_height = figure_info['rois_plot_height'] * 2 + fig_margin[1] + fig_margin[3]
+    fig_width = figure_info['rois_bar_width'] * n_bars * cols + fig_margin[0] + fig_margin[2] + hor_spacing_px * (cols - 1)
+    hor_spacing = hor_spacing_px / (fig_width - fig_margin[0] - fig_margin[2])
+    return fig_width, fig_height, hor_spacing
+
+
+def od_group_plot(df, p_values, figure_info, values, y_title, y_ticks, tick_fmt='{:.1f}', ref=None):
+    """
+    Median and 25-75 % across subjects per group and ROI (bars) + one symbol per subject.
+
+    Parameters
+    ----------
+    df : dataframe with columns subject, group, roi and the value columns
+    p_values : dict {(group, roi): p} of the stars written above each bar group (FDR p)
+    figure_info : dict with figure settings (rois, roi_colors, subjects, ...)
+    values : list of (column, pattern, legend label); several columns = several bars per group
+    y_title, y_ticks, tick_fmt : y axis (axis closed on the first and last ticks)
+    ref : reference line (H0)
+
+    Returns
+    -------
+    fig : plotly figure
+    """
+    template_specs, fig_template = od_template()
+    rois, roi_colors = figure_info['rois'], figure_info['roi_colors']
+    groups = [g for g in ['patient', 'control'] if g in df.group.values]
+    group_labels = {'patient': 'Amblyopes', 'control': 'Controls'}
+    subjects = [s for s in figure_info['subjects'] if s in df.subject.values]
+    groups_of = dict(zip(df.subject, df.group))
+    symbols = od_subject_symbols(figure_info['subjects'], figure_info)
+    target, ctrl_color = figure_info['od_target_subject'], figure_info['od_ctrl_color']
+    rng = np.random.default_rng(0)
+    w = 0.7 / len(values)
+    offs = (np.arange(len(values)) - (len(values) - 1) / 2) * w
+    y_step = (y_ticks[-1] - y_ticks[0]) * 0.05
+    fig_width, fig_height, hor_spacing = od_rois_layout(figure_info, 2 * len(values))
+    fig_margin, legend_margin = figure_info['rois_fig_margin'], figure_info['od_legend_margin']
+
+    fig = make_subplots(rows=1, cols=len(rois), subplot_titles=rois, horizontal_spacing=hor_spacing)
+    for col_idx, roi in enumerate(rois, start=1):
+        d = df[df.roi == roi]
+        xref, yref = 'x{}'.format('' if col_idx == 1 else col_idx), 'y{}'.format('' if col_idx == 1 else col_idx)
+        if ref is not None:
+            fig.add_shape(type='line', x0=0, x1=1, y0=ref, y1=ref, xref='{} domain'.format(xref), yref=yref,
+                          line=dict(color='grey', width=1))
+        for g_i, group in enumerate(groups):
+            color = roi_colors[roi] if group == 'patient' else ctrl_color
+            top = y_ticks[0]
+            for (value, pattern, _), off in zip(values, offs):
+                dv = d[d.group == group].dropna(subset=[value])
+                if dv.empty:
+                    continue
+                v = dv[value]
+                med, p25, p75 = v.median(), v.quantile(0.25), v.quantile(0.75)
+                fig.add_trace(go.Bar(x=[g_i + off], y=[med], width=w * 0.9, showlegend=False,
+                                     marker=dict(color=color, pattern=dict(shape=pattern, fgcolor='rgba(0,0,0,1)',
+                                                                           bgcolor='rgba(0,0,0,0)', size=8)),
+                                     error_y=dict(type='data', array=[p75 - med], arrayminus=[med - p25], visible=True,
+                                                  thickness=2, width=0, color='rgba(0,0,0,1)')), row=1, col=col_idx)
+                fig.add_trace(go.Scatter(x=g_i + off + rng.uniform(-w * 0.25, w * 0.25, len(v)), y=v, mode='markers',
+                                         showlegend=False,
+                                         marker=dict(size=8, symbol=[symbols[s] for s in dv.subject],
+                                                     color=[figure_info['od_target_color'] if s == target else 'rgba(0,0,0,0.65)'
+                                                            for s in dv.subject])), row=1, col=col_idx)
+                top = max(top, v.max())
+            fig.add_annotation(x=g_i, y=min(top + y_step / 2, y_ticks[-1] + y_step), xref=xref, yref=yref,
+                               text=od_stars(p_values.get((group, roi), np.nan)), showarrow=False,
+                               font=dict(size=16, color='black'), yanchor='bottom')
+        fig.add_shape(type='line', x0=0, x1=0, y0=y_ticks[0], y1=y_ticks[-1], xref='{} domain'.format(xref), yref=yref,
+                      line=dict(color=template_specs['axes_color'], width=template_specs['axes_width']))
+
+    od_subject_legend(fig, subjects, symbols, figure_info, groups_of)
+    if len(values) > 1:
+        for _, pattern, label in values:
+            fig.add_trace(go.Bar(x=[None], y=[None], name=label,
+                                 marker=dict(color='rgba(128,128,128,1)', pattern=dict(shape=pattern, fgcolor='rgba(0,0,0,1)',
+                                                                                     bgcolor='rgba(0,0,0,0.3)', size=8))),
+                          row=1, col=1)
+    fig.update_xaxes(showline=True, ticklen=0, linecolor='rgba(255,255,255,0)', tickangle=0, range=[-0.6, len(groups) - 0.4],
+                     tickvals=list(range(len(groups))), ticktext=[group_labels[g] for g in groups])
+    fig.update_yaxes(showline=False, range=[y_ticks[0], y_ticks[-1] + 3 * y_step], tickvals=list(y_ticks),
+                     ticktext=[tick_fmt.format(t) for t in y_ticks])
+    fig.update_yaxes(title_text=y_title, row=1, col=1)
+    fig.update_layout(height=fig_height + legend_margin, width=fig_width, template=fig_template,
+                      legend=dict(orientation='h', font_size=12, x=0, y=-0.12, xanchor='left', yanchor='top',
+                                  bgcolor='rgba(0,0,0,0)', itemwidth=30),
+                      margin_l=fig_margin[0], margin_t=fig_margin[1] + 40, margin_r=fig_margin[2],
+                      margin_b=fig_margin[3] + legend_margin)
+    return fig
+
+
+def od_subject_bar_plot(df, figure_info, value, ref, y_title, y_ticks):
+    """
+    One bar per subject (subjects on the x axis) in each ROI (2 x 4 panels), starting at ref
+    (e.g. % of vertices preferring FE-LE, bars from 50 %). Amblyopes in the ROI colour,
+    controls in grey, target subject outlined in red.
+    """
+    template_specs, fig_template = od_template()
+    rois, roi_colors = figure_info['rois'], figure_info['roi_colors']
+    order = [s for s in figure_info['subjects'] if s in df.subject.values]
+    groups_of = dict(zip(df.subject, df.group))
+    labels = [s.replace('sub-', '') for s in order]
+    n_pat = sum(groups_of[s] == 'patient' for s in order)
+    target = figure_info['od_target_subject']
+    n_cols = int(np.ceil(len(rois) / 2))
+    fig = make_subplots(rows=2, cols=n_cols, subplot_titles=rois, horizontal_spacing=0.05, vertical_spacing=0.16)
+    for k, roi in enumerate(rois):
+        r, c = k // n_cols + 1, k % n_cols + 1
+        d = df[df.roi == roi].set_index('subject').reindex(order)
+        colors = [roi_colors[roi] if groups_of[s] == 'patient' else figure_info['od_ctrl_color'] for s in order]
+        fig.add_trace(go.Bar(x=labels, y=d[value] - ref, base=ref, showlegend=False, hoverinfo='skip',
+                             marker=dict(color=colors, line=dict(color=[figure_info['od_target_color'] if s == target
+                                                                        else 'rgba(0,0,0,0)' for s in order], width=2.5))),
+                      row=r, col=c)
+        fig.add_hline(y=ref, line=dict(color='grey', width=1), row=r, col=c)
+        if 0 < n_pat < len(order):
+            fig.add_vline(x=n_pat - 0.5, line=dict(color='lightgrey', width=1, dash='dot'), row=r, col=c)
+    fig.update_yaxes(range=[y_ticks[0], y_ticks[-1]], tickvals=list(y_ticks), tickformat='d', showline=True,
+                     linecolor=template_specs['axes_color'], linewidth=template_specs['axes_width'], ticks='outside', ticklen=5)
+    fig.update_yaxes(title_text=y_title, col=1)
+    fig.update_xaxes(type='category', categoryorder='array', categoryarray=labels, tickangle=0, tickfont=dict(size=10),
+                     showline=True, linecolor=template_specs['axes_color'], linewidth=template_specs['axes_width'])
+    fig.update_layout(height=800, width=1600, template=fig_template, margin=dict(l=80, r=30, t=60, b=50))
+    return fig
+
+
+def od_violin_plot(df_vertex, df_summary, figure_info, y_title, y_ticks):
+    """
+    Distribution of the vertex OD index of each subject (violin, weighted by pRF R2 through a
+    weighted resampling of the vertices) in each ROI (2 x 4 panels), black tick = weighted
+    median (dot of the group figure).
+    """
+    template_specs, fig_template = od_template()
+    rois, roi_colors = figure_info['rois'], figure_info['roi_colors']
+    order = [s for s in figure_info['subjects'] if s in df_summary.subject.values]
+    groups_of = dict(zip(df_summary.subject, df_summary.group))
+    labels = [s.replace('sub-', '') for s in order]
+    n_pat = sum(groups_of[s] == 'patient' for s in order)
+    target = figure_info['od_target_subject']
+    rng = np.random.default_rng(0)
+    n_draw = figure_info['od_violin_n_draw']
+    n_cols = int(np.ceil(len(rois) / 2))
+    fig = make_subplots(rows=2, cols=n_cols, subplot_titles=rois, horizontal_spacing=0.05, vertical_spacing=0.16)
+    for k, roi in enumerate(rois):
+        r, c = k // n_cols + 1, k % n_cols + 1
+        ds = df_summary[df_summary.roi == roi].set_index('subject')
+        for s, lab in zip(order, labels):
+            dv = df_vertex[(df_vertex.subject == s) & (df_vertex.roi == roi)].dropna(subset=['od_index'])
+            dv = dv[dv.weight > 0]
+            if len(dv) < 2 or s not in ds.index:
+                continue
+            y = rng.choice(dv.od_index.values, size=n_draw, p=dv.weight.values / dv.weight.sum())
+            col = roi_colors[roi] if groups_of[s] == 'patient' else figure_info['od_ctrl_color']
+            fig.add_trace(go.Violin(x=[lab] * len(y), y=y, fillcolor=col, opacity=1, width=0.9, points=False,
+                                    spanmode='hard', bandwidth=figure_info['od_violin_bandwidth'],
+                                    box_visible=False, meanline_visible=False,
+                                    line=dict(color=figure_info['od_target_color'] if s == target else col,
+                                              width=2 if s == target else 0.5),
+                                    showlegend=False, hoverinfo='skip'), row=r, col=c)
+            fig.add_trace(go.Scatter(x=[lab], y=[ds.loc[s, 'od_index']], mode='markers', showlegend=False, hoverinfo='skip',
+                                     marker=dict(symbol='line-ew', size=12, line=dict(width=2.5, color='black'))), row=r, col=c)
+        fig.add_hline(y=0, line=dict(color='grey', width=1), row=r, col=c)
+        if 0 < n_pat < len(order):
+            fig.add_vline(x=n_pat - 0.5, line=dict(color='lightgrey', width=1, dash='dot'), row=r, col=c)
+    fig.update_yaxes(range=[y_ticks[0], y_ticks[-1]], tickvals=list(y_ticks), showline=True,
+                     linecolor=template_specs['axes_color'], linewidth=template_specs['axes_width'], ticks='outside', ticklen=5)
+    fig.update_yaxes(title_text=y_title, col=1)
+    fig.update_xaxes(type='category', categoryorder='array', categoryarray=labels, tickangle=0, tickfont=dict(size=10),
+                     showline=True, linecolor=template_specs['axes_color'], linewidth=template_specs['axes_width'])
+    fig.update_layout(height=800, width=1600, template=fig_template, violinmode='overlay', violingap=0.1,
+                      margin=dict(l=80, r=30, t=60, b=50))
+    return fig
+
+
+def od_clin_plot(df, df_clin, figure_info, y_title, y_ticks, x_title='ΔlogMAR (AE − FE)'):
+    """
+    OD index vs acuity difference, one panel per ROI, one symbol per subject (target subject
+    outlined in red). Two least-squares lines: solid = all subjects, dashed = without the
+    excluded subjects (df_clin version 'excluded'). Line colour = significance of the
+    one-sided Spearman test of that line (black: p FDR < 0.05, grey: p < 0.05 uncorrected,
+    light grey: n.s.).
+    """
+    template_specs, fig_template = od_template()
+    rois, roi_colors = figure_info['rois'], figure_info['roi_colors']
+    sig_colors = figure_info['od_sig_colors']
+    target = figure_info['od_target_subject']
+    subjects = [s for s in figure_info['subjects'] if s in df.subject.values]
+    symbols = od_subject_symbols(figure_info['subjects'], figure_info)
+    groups_of = dict(zip(df.subject, df.group))
+    excluded = [x for x in str(df_clin[df_clin.version == 'excluded'].excluded.iloc[0]).split(',') if x] \
+        if (df_clin.version == 'excluded').any() else []
+    fig_width, fig_height, hor_spacing = od_rois_layout(figure_info, 4)
+    fig_margin, legend_margin = figure_info['rois_fig_margin'], figure_info['od_legend_margin']
+    fig = make_subplots(rows=1, cols=len(rois), subplot_titles=rois, horizontal_spacing=hor_spacing)
+    for col_idx, roi in enumerate(rois, start=1):
+        d = df[df.roi == roi].dropna(subset=['od_index', 'delta_logmar'])
+        edge = [figure_info['od_target_color'] if s == target else 'black' for s in d.subject]
+        fig.add_trace(go.Scatter(x=d.delta_logmar, y=d.od_index, mode='markers', showlegend=False,
+                                 marker=dict(size=10, symbol=[symbols[s] for s in d.subject], color=roi_colors[roi],
+                                             line=dict(width=1.5, color=edge))), row=1, col=col_idx)
+        for version, dash, dd in [('all', 'solid', d), ('excluded', 'dash', d[~d.subject.isin(excluded)])]:
+            sv = df_clin[(df_clin.roi == roi) & (df_clin.version == version)]
+            if len(dd) < 3 or sv.empty:
+                continue
+            p, p_fdr = sv.p.iloc[0], sv.p_fdr.iloc[0]
+            level = 'fdr' if p_fdr < 0.05 else 'unc' if p < 0.05 else 'ns'
+            a, b = np.polyfit(dd.delta_logmar, dd.od_index, 1)
+            xs = np.array([dd.delta_logmar.min(), dd.delta_logmar.max()])
+            fig.add_trace(go.Scatter(x=xs, y=a * xs + b, mode='lines', showlegend=False,
+                                     line=dict(color=sig_colors[level], width=2.5, dash=dash)), row=1, col=col_idx)
+    od_subject_legend(fig, subjects, symbols, figure_info, groups_of)
+    fig.add_annotation(x=0, y=1.13, xref='paper', yref='paper', xanchor='left', yanchor='bottom', showarrow=False,
+                       font=dict(size=13, color='black'),
+                       text='Lines: solid = all, dashed = without {} · black: p<sub>FDR</sub> &lt; 0.05 · '
+                            '<span style="color:{}">grey: p &lt; 0.05 uncorrected</span> · '
+                            '<span style="color:{}">light grey: n.s.</span> (Spearman, one-sided)'.format(
+                                ', '.join(excluded), sig_colors['unc'], sig_colors['ns']))
+    fig.update_xaxes(title_text=x_title, showline=True)
+    fig.update_yaxes(showline=True, range=[y_ticks[0], y_ticks[-1]], tickvals=list(y_ticks))
+    fig.update_yaxes(title_text=y_title, row=1, col=1)
+    fig.update_layout(template=fig_template, height=fig_height + legend_margin, width=fig_width,
+                      legend=dict(orientation='h', font_size=12, x=0, y=-0.3, xanchor='left', yanchor='top', itemwidth=30),
+                      margin_l=fig_margin[0], margin_t=fig_margin[1] + 50, margin_r=fig_margin[2],
+                      margin_b=fig_margin[3] + 30 + legend_margin)
+    return fig
+
+
+def od_heatmap_plot(df, figure_info, value='r_median', z_range=(-1, 1), colorbar_title='r'):
+    """Heat map subjects (rows) x ROIs (columns) of a value, amblyopes above controls, target subject label in red."""
+    template_specs, fig_template = od_template()
+    rois = figure_info['rois']
+    order = [s for s in figure_info['subjects'] if s in df.subject.values]
+    groups_of = dict(zip(df.subject, df.group))
+    target = figure_info['od_target_subject']
+    piv = df.pivot_table(index='subject', columns='roi', values=value).reindex(index=order, columns=rois)
+    ylabels = ['<span style="color:{}">{} (A)</span>'.format(figure_info['od_target_color'], s) if s == target
+               else '{} ({})'.format(s, 'A' if groups_of[s] == 'patient' else 'C') for s in order]
+    text = [['' if not np.isfinite(v) else '{:.2f}'.format(v) for v in row] for row in piv.values]
+    fig = go.Figure(go.Heatmap(z=piv.values, x=rois, y=ylabels, zmin=z_range[0], zmax=z_range[1],
+                               colorscale='RdBu', reversescale=True, text=text, texttemplate='%{text}',
+                               textfont=dict(size=10), colorbar=dict(title=colorbar_title)))
+    n_pat = sum(groups_of[s] == 'patient' for s in order)
+    if 0 < n_pat < len(order):
+        fig.add_hline(y=n_pat - 0.5, line=dict(color='black', width=2))
+    fig.update_yaxes(autorange='reversed', showline=False, ticks='')
+    fig.update_xaxes(showline=False, ticks='', side='bottom')
+    fig.update_layout(template=fig_template, height=60 + 28 * len(order), width=700, margin=dict(l=130, r=30, t=30, b=50))
+    return fig
+
+
+def od_scatter_rois_plot(df, figure_info, x, y, x_title, y_title, x_ticks, y_ticks):
+    """
+    One panel per ROI, one symbol per subject (amblyopes in the ROI colour, controls in grey,
+    target subject outlined in red), e.g. map reproducibility vs OD index.
+    """
+    template_specs, fig_template = od_template()
+    rois, roi_colors = figure_info['rois'], figure_info['roi_colors']
+    target = figure_info['od_target_subject']
+    subjects = [s for s in figure_info['subjects'] if s in df.subject.values]
+    symbols = od_subject_symbols(figure_info['subjects'], figure_info)
+    groups_of = dict(zip(df.subject, df.group))
+    fig_width, fig_height, hor_spacing = od_rois_layout(figure_info, 4)
+    fig_margin, legend_margin = figure_info['rois_fig_margin'], figure_info['od_legend_margin']
+    fig = make_subplots(rows=1, cols=len(rois), subplot_titles=rois, horizontal_spacing=hor_spacing)
+    for col_idx, roi in enumerate(rois, start=1):
+        dr = df[df.roi == roi]
+        for group in ['patient', 'control']:
+            dg = dr[dr.group == group].dropna(subset=[x, y])
+            if dg.empty:
+                continue
+            fig.add_trace(go.Scatter(x=dg[x], y=dg[y], mode='markers', showlegend=False,
+                                     marker=dict(size=10, symbol=[symbols[s] for s in dg.subject],
+                                                 color=roi_colors[roi] if group == 'patient' else figure_info['od_ctrl_color'],
+                                                 line=dict(width=[2.5 if s == target else 0.8 for s in dg.subject],
+                                                           color=[figure_info['od_target_color'] if s == target else 'black'
+                                                                  for s in dg.subject]))), row=1, col=col_idx)
+        xref, yref = 'x{}'.format('' if col_idx == 1 else col_idx), 'y{}'.format('' if col_idx == 1 else col_idx)
+        fig.add_shape(type='line', x0=0, x1=0, y0=0, y1=1, xref=xref, yref='{} domain'.format(yref), line=dict(color='grey', width=1))
+        fig.add_shape(type='line', x0=0, x1=1, y0=0, y1=0, xref='{} domain'.format(xref), yref=yref, line=dict(color='grey', width=1))
+    od_subject_legend(fig, subjects, symbols, figure_info, groups_of)
+    fig.update_xaxes(title_text=x_title, range=[x_ticks[0], x_ticks[-1]], tickvals=list(x_ticks), showline=True)
+    fig.update_yaxes(range=[y_ticks[0], y_ticks[-1]], tickvals=list(y_ticks), showline=True)
+    fig.update_yaxes(title_text=y_title, row=1, col=1)
+    fig.update_layout(template=fig_template, height=fig_height + legend_margin, width=fig_width,
+                      legend=dict(orientation='h', font_size=12, x=0, y=-0.25, xanchor='left', yanchor='top', itemwidth=30),
+                      margin_l=fig_margin[0], margin_t=fig_margin[1] + 40, margin_r=fig_margin[2],
+                      margin_b=fig_margin[3] + 90)
+    return fig
